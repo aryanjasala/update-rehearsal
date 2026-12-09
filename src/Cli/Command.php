@@ -327,10 +327,10 @@ final class Command {
 	 * The copy places the test order and sends each form in the browser, so this
 	 * only lists what is on offer. Nothing is submitted by this command.
 	 *
-	 * ## OPTIONS
+	 * The capabilities of the user in WP-CLI's global --user decide what is
+	 * listed. Without it, nothing is listed.
 	 *
-	 * [--user=<user>]
-	 * : Whose capabilities decide what is listed. Needed to list forms.
+	 * ## OPTIONS
 	 *
 	 * [--format=<format>]
 	 * : table, csv, json, yaml or count.

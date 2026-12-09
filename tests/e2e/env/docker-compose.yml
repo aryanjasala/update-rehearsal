@@ -9,9 +9,12 @@ x-wp-env: &wp-env
   WORDPRESS_DB_PASSWORD: wp
   WORDPRESS_DB_NAME: wp
   WORDPRESS_DEBUG: 1
+  # WooCommerce asks for 256 MB. The checkout specs install it, and with WooCommerce 11.3.1
+  # active every WP-CLI command peaks at about 130 MB, over PHP's default 128 MB.
   WORDPRESS_CONFIG_EXTRA: |
     define( 'WP_DEBUG_LOG', true );
     define( 'WP_DEBUG_DISPLAY', false );
+    define( 'WP_MEMORY_LIMIT', '256M' );
 
 x-mounts: &mounts
   - wp_data:/var/www/html
