@@ -68,7 +68,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the Update Rehearsal category the abilities belong to.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -85,7 +85,8 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the read-only list-rehearsals, get-rehearsal, plan-rehearsal,
+	 * list-checks and get-bundle-estimate abilities.
 	 */
 	public function register_abilities(): void {
 		$can = static function (): bool {

@@ -16,7 +16,7 @@ Updating a plugin, a theme, WordPress or the PHP version on a live site is a gam
 
 Update Rehearsal tries the change first, on a copy of your site that runs in WordPress Playground inside your browser. It requests your pages before and after, and tells you what broke and which plugin broke it. Nothing on the live site changes.
 
-Three things to try on the copy:
+What you can try on the copy:
 
 * **An update**: plugin, theme or WordPress updates, or a newer PHP version.
 * **A plugin you have not installed yet**: search WordPress.org by name or slug, or choose a zip file. The zip stays in your browser and the copy, and is never sent to your site.
