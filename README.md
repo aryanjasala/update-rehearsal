@@ -31,18 +31,18 @@ Updating a plugin, a theme, WordPress or the PHP version on a live site is a gam
 
 ## Features
 
-- **Plugin, theme and WordPress updates**, from the same update data the updater uses, so premium plugins that hook into it work too
-- **Try a plugin before you install it**: search WordPress.org by name or slug, or choose a zip file that stays in your browser. The report lists what the plugin added: tables, options, autoloaded bytes, scheduled tasks, admin menu items, and the scripts and stylesheets it puts on each page, with their size
-- **Try life without a plugin**: deactivate, or deactivate and delete, one or several installed plugins on the copy. The report lists shortcodes and blocks left without their plugin on the pages checked, and admin screens that went missing
-- **Pages as a logged-in person**: the copy logs in a throwaway user with a role and checks the dashboard and posts list as an editor, My account as a customer when WooCommerce is active, and any steps you write: open a page, log in as a role, submit a search
-- **A checkout and a form, before and after**: the copy turns on an offline payment method, orders an in-stock product through the Store API, sends your Contact Form 7, Gravity Forms or WPForms forms, checks the order, the entry and the emails the copy would have sent, and the report names the step that broke. It never happens on your site
-- **Entry points where you are**: "Try on a copy first" on the cards of Plugins > Add New, and "Try removing on a copy" in the row of each installed plugin
-- **PHP upgrades**: a second copy runs your pages on PHP 7.4 to 8.5 and reports what the new version broke or deprecated
-- **A verdict**: green (nothing new), amber (warnings, deprecations, visible changes) or red (fatal error, 500, blank page)
-- **New PHP errors by plugin or theme**, read from the copy's debug.log; an error inside WordPress goes to the plugin that called it
-- **Each page before and after**: status, response time, new errors, a diff of the visible text and elements, and a side by side visual compare
-- **A safe copy**: no transients, sessions or application passwords; emails, phone numbers, IP addresses and secret-looking option values replaced (the readme lists exactly what is replaced and what is kept); no uploads; and the copy sends no email, runs no cron and makes no outgoing requests
-- **Size first**: the screen shows how big the copy is once zipped, and refuses a site over the 100 MB limit, naming the biggest tables and plugin folders. Tick the tables you can do without (logs, sessions, analytics) and it says what leaving each one out hides
+- Plugin, theme and WordPress updates, from the same update data the updater uses, so premium plugins that hook into it work too
+- Try a plugin before you install it: search WordPress.org by name or slug, or choose a zip file that stays in your browser. The report lists what the plugin added: tables, options, autoloaded bytes, scheduled tasks, admin menu items, and the scripts and stylesheets it puts on each page, with their size
+- Try life without a plugin: deactivate, or deactivate and delete, one or several installed plugins on the copy. The report lists shortcodes and blocks left without their plugin on the pages checked, and admin screens that went missing
+- Pages as a logged-in person: the copy logs in a throwaway user with a role and checks the dashboard and posts list as an editor, My account as a customer when WooCommerce is active, and any steps you write: open a page, log in as a role, submit a search
+- A checkout and a form, before and after: the copy turns on an offline payment method, orders an in-stock product through the Store API, sends your Contact Form 7, Gravity Forms or WPForms forms, checks the order, the entry and the emails the copy would have sent, and the report names the step that broke. It never happens on your site
+- Entry points where you are: "Try on a copy first" on the cards of Plugins > Add New, and "Try removing on a copy" in the row of each installed plugin
+- PHP upgrades: a second copy runs your pages on PHP 7.4 to 8.5 and reports what the new version broke or deprecated
+- A verdict: green (nothing new), amber (warnings, deprecations, visible changes) or red (fatal error, 500, blank page)
+- New PHP errors by plugin or theme, read from the copy's debug.log; an error inside WordPress goes to the plugin that called it
+- Each page before and after: status, response time, new errors, a diff of the visible text and elements, and a side by side visual compare
+- A safe copy: no transients, sessions or application passwords; emails, phone numbers, IP addresses and secret-looking option values replaced (the readme lists exactly what is replaced and what is kept); no uploads; and the copy sends no email, runs no cron and makes no outgoing requests
+- Size first: the screen shows how big the copy is once zipped, and refuses a site over the 100 MB limit, naming the biggest tables and plugin folders. Tick the tables you can do without (logs, sessions, analytics) and it says what leaving each one out hides
 - **Update, install or deactivate for real** links that ask first under amber or red and name the problems (a plain link under red), one Download report control for JSON and HTML, a warning before you leave a run and a History entry when you did, "Rehearsed 2 hours ago: green" on the Plugins screen
 - WP-CLI, a bundle for @wp-playground/cli in CI, abilities for AI agents, and a hook for every default
 
