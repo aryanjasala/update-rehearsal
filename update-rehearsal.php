@@ -3,7 +3,7 @@
  * Plugin Name:       Update Rehearsal
  * Plugin URI:        https://wordpress.org/plugins/update-rehearsal/
  * Description:       Try plugin, theme, core and PHP updates on a disposable copy of your site in WordPress Playground, in your browser, before you update for real.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\UpdateRehearsal;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '1.0.0';
+const VERSION     = '1.0.1';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\UpdateRehearsal\Foo\Bar lives in src/Foo/Bar.php.
