@@ -4,7 +4,7 @@ Tags: updates, staging, playground, php upgrade, testing
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -167,6 +167,9 @@ The bundle is built in a temp folder, the system one by default. If your host do
 7. A report with the checkout and a form: each step before and after, and the step that broke.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens and prefix the UI asset handles
 
 = 1.0.1 =
 * Fix: stop the WP-CLI --user warning, and pass on WordPress 7.2
