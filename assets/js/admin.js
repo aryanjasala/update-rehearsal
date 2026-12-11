@@ -75,7 +75,7 @@
 			if ( Array.isArray( child ) ) {
 				child.forEach( add );
 			} else if ( child !== null && child !== undefined && child !== false ) {
-				el.append( child instanceof Node ? child : document.createTextNode( String( child ) ) );
+				el.append( child instanceof window.Node ? child : document.createTextNode( String( child ) ) );
 			}
 		};
 		children.forEach( add );
@@ -162,10 +162,11 @@
 	/**
 	 * Builds the bundle on the server, step by step.
 	 *
-	 * @param {Object}   selection items, php.
+	 * @param {Object}   selection  items, php.
 	 * @param {Function} onProgress Called with each step's progress.
 	 * @return {Promise<Object>} Finished progress with the file list.
 	 */
+	// eslint-disable-next-line no-shadow -- the selection passed in, a snapshot of what selection() read from the screen when the rehearsal started.
 	async function buildBundle( selection, onProgress ) {
 		let progress = await rest( '/bundles', { method: 'POST', data: { items: selection.items, php: selection.kind && selection.kind !== 'update' ? '' : selection.php } } );
 		onProgress( progress );
@@ -276,7 +277,7 @@
 		const start = text.lastIndexOf( '\n{' ) + 1 || text.indexOf( '{' );
 		try {
 			return JSON.parse( text.slice( Math.max( 0, start ) ) );
-		} catch ( error ) {
+		} catch {
 			throw new Error( sprintf( /* translators: %s: output. */ __( 'The copy answered with something unexpected: %s', 'update-rehearsal' ), text.slice( 0, 500 ) ) );
 		}
 	}
@@ -407,7 +408,7 @@
 		let result = { done: [], errors: {}, notes: {} };
 		try {
 			result = JSON.parse( text.slice( Math.max( 0, text.lastIndexOf( '\n{' ) + 1 || text.indexOf( '{' ) ) ) );
-		} catch ( error ) {
+		} catch {
 			result.unreadable = true;
 		}
 		return { status, ms, html: '', errors: core.errorsFromLog( log, manifest, config.ignoredErrors ), result };
@@ -417,9 +418,9 @@
 	 * Reads what the copy holds: tables, options, scheduled tasks, shortcodes and
 	 * blocks, and what is left over in the pages checked.
 	 *
-	 * @param {Object}   playground Client.
-	 * @param {Object}   args       paths, before.
-	 * @param {Object}   context    Context for the hook.
+	 * @param {Object} playground Client.
+	 * @param {Object} args       paths, before.
+	 * @param {Object} context    Context for the hook.
 	 * @return {Promise<Object>} The reading.
 	 */
 	async function inspect( playground, args, context ) {
@@ -563,7 +564,7 @@
 		let data = {};
 		try {
 			data = JSON.parse( response.text );
-		} catch ( error ) {
+		} catch {
 			data = {};
 		}
 		return { status: response.httpStatusCode, data: data && typeof data === 'object' ? data : {}, response };
@@ -599,6 +600,7 @@
 			mail: __( 'The order emails are produced', 'update-rehearsal' ),
 		};
 		const steps = [];
+		// eslint-disable-next-line no-shadow -- marks the rest of the checkout steps as skipped; renaming it across the whole check is more than a lint fix.
 		const rest = ( from ) => {
 			const ids = Object.keys( labels );
 			ids.slice( ids.indexOf( from ) ).forEach( ( id ) => steps.push( step( id, labels[ id ], 'skipped', __( 'Not reached.', 'update-rehearsal' ) ) ) );
@@ -786,7 +788,7 @@
 	function selectorMatches( html, selector ) {
 		try {
 			return new window.DOMParser().parseFromString( html, 'text/html' ).querySelector( selector ) !== null;
-		} catch ( error ) {
+		} catch {
 			return null;
 		}
 	}
@@ -822,7 +824,7 @@
 		const stopped = Object.assign( {}, running.report, { status: 'failed', stopped: true, error: __( 'Stopped: you left the page.', 'update-rehearsal' ), finished: new Date().toISOString() } );
 		try {
 			navigator.sendBeacon( config.beaconUrl, new Blob( [ JSON.stringify( { report: stopped } ) ], { type: 'application/json' } ) );
-		} catch ( error ) {
+		} catch {
 			running.sent = false;
 		}
 		return running.sent;
@@ -861,7 +863,7 @@
 			}
 			try {
 				file.bytes = core.responseBytes( await playground.request( { url: file.url } ) );
-			} catch ( error ) {
+			} catch {
 				file.bytes = 0;
 			}
 		}
@@ -874,6 +876,7 @@
 	 * @param {Object} selection kind (update, add or remove), items (keys the server builds), php ('' for the same version), chosen (details of the plugins to add or remove) and uploads (zip files held in the browser).
 	 * @return {Promise<Object>} The stored rehearsal, or the failure report.
 	 */
+	// eslint-disable-next-line no-shadow -- the selection passed in, a snapshot of what selection() read from the screen when the rehearsal started.
 	async function run( selection ) {
 		const panel = document.getElementById( 'urh-run' );
 		const setup = document.getElementById( 'urh-setup' );
@@ -1111,8 +1114,8 @@
 			// The checkout and the forms, before against after.
 			report.checks = wantChecks
 				? checksBefore.checks.map( ( first ) => {
-						const second = checksAfter.checks.find( ( candidate ) => candidate.id === first.id ) || { steps: [] };
-						return Object.assign( {}, first, { before: first.steps, after: second.steps }, core.judgeCheck( first.steps, second.steps ), { steps: undefined } );
+						const match = checksAfter.checks.find( ( candidate ) => candidate.id === first.id ) || { steps: [] };
+						return Object.assign( {}, first, { before: first.steps, after: match.steps }, core.judgeCheck( first.steps, match.steps ), { steps: undefined } );
 				  } )
 				: [];
 			const checkReasons = core.checkReasons( report.checks );
@@ -1287,6 +1290,7 @@
 				red: __( 'Do not remove it yet: something broke in the copy.', 'update-rehearsal' ),
 			},
 		};
+		// eslint-disable-next-line no-nested-ternary -- one message per verdict, kept as written.
 		const headline = verdict === 'stopped' ? __( 'The rehearsal stopped: you left the page before it finished. The copy lived in that page, so nothing was kept.', 'update-rehearsal' ) : verdict === 'failed' || ! VERDICT_WORDS[ verdict ] ? __( 'The rehearsal could not finish.', 'update-rehearsal' ) : ( headlines[ headlines[ kind ] ? kind : 'update' ] )[ verdict ];
 
 		const body = h( 'div', { className: 'urh-report-body' } );
@@ -1526,12 +1530,14 @@
 		const removing = item.type === 'deactivate' || item.type === 'delete';
 		let title;
 		if ( ask.level === 'red' ) {
+			// eslint-disable-next-line no-nested-ternary -- one title per kind of change, kept as written.
 			title = removing
 				? sprintf( /* translators: %s: plugin name. */ __( 'Removing this broke the copy. Go ahead with %s anyway?', 'update-rehearsal' ), item.name )
 				: adding
 					? sprintf( /* translators: %s: plugin name. */ __( 'Adding this broke the copy. Add %s anyway?', 'update-rehearsal' ), item.name )
 					: sprintf( /* translators: %s: plugin, theme or WordPress. */ __( 'This update broke the copy. Update %s anyway?', 'update-rehearsal' ), item.name );
 		} else {
+			// eslint-disable-next-line no-nested-ternary -- one title per kind of change, kept as written.
 			title = removing
 				? sprintf( /* translators: %s: plugin name. */ __( 'Something changed in the copy. Go ahead with %s anyway?', 'update-rehearsal' ), item.name )
 				: adding
@@ -1539,8 +1545,10 @@
 					: sprintf( /* translators: %s: plugin, theme or WordPress. */ __( 'Something changed in the copy. Update %s anyway?', 'update-rehearsal' ), item.name );
 		}
 		const note =
+			// eslint-disable-next-line no-nested-ternary -- one note per kind of change, kept as written.
 			item.type === 'delete'
 				? __( 'This takes you to the Plugins screen to deactivate it. Deleting it afterwards removes its files and runs its uninstall code, and that cannot be undone.', 'update-rehearsal' )
+				// eslint-disable-next-line no-nested-ternary -- one note per kind of change, kept as written.
 				: removing
 					? __( 'The plugin stops running on this site. You can turn it on again later.', 'update-rehearsal' )
 					: adding
@@ -1564,6 +1572,7 @@
 			h(
 				'p',
 				{ className: 'axle-actions urh-confirm-actions' },
+				// eslint-disable-next-line no-nested-ternary -- one button label per kind of change, kept as written.
 				h( 'a', { className: 'button axle-button--danger urh-confirm-yes', href: link.getAttribute( 'href' ) }, adding ? __( 'Add anyway', 'update-rehearsal' ) : removing ? __( 'Go ahead anyway', 'update-rehearsal' ) : __( 'Update anyway', 'update-rehearsal' ) ),
 				' ',
 				h( 'button', { type: 'button', className: 'button button-primary urh-confirm-no', onClick: close }, __( 'Cancel', 'update-rehearsal' ) )
@@ -1897,6 +1906,7 @@
 		if ( old && old.urhClose ) {
 			old.urhClose( false );
 		}
+		// eslint-disable-next-line @wordpress/no-global-active-element -- this is an admin screen with no editor iframe, so the page's own document is the right one.
 		const opener = document.activeElement;
 		const page = document.getElementById( 'wpwrap' );
 		// The frames stay out of the Tab order: keys pressed inside a sandboxed frame never reach this page, so Escape would stop working there.
@@ -1923,12 +1933,15 @@
 				const items = focusable();
 				const first = items[ 0 ];
 				const last = items[ items.length - 1 ];
+				// eslint-disable-next-line @wordpress/no-global-active-element -- this is an admin screen with no editor iframe, so the page's own document is the right one.
 				if ( event.shiftKey && document.activeElement === first ) {
 					event.preventDefault();
 					last.focus();
+				// eslint-disable-next-line @wordpress/no-global-active-element -- this is an admin screen with no editor iframe, so the page's own document is the right one.
 				} else if ( ! event.shiftKey && document.activeElement === last ) {
 					event.preventDefault();
 					first.focus();
+				// eslint-disable-next-line @wordpress/no-global-active-element -- this is an admin screen with no editor iframe, so the page's own document is the right one.
 				} else if ( ! box.contains( document.activeElement ) ) {
 					event.preventDefault();
 					first.focus();
@@ -2052,7 +2065,6 @@
 	 */
 	function selection() {
 		const kind = currentKind();
-		const php = document.getElementById( 'urh-php' );
 		if ( kind === 'add' ) {
 			return { kind, items: chosen.map( ( item ) => item.key ), php: '', chosen: chosen.slice(), uploads: uploads.slice(), checks: pickedChecks() };
 		}
@@ -2070,6 +2082,7 @@
 			} ) );
 			return { kind, items: picked.map( ( item ) => item.key ), php: '', chosen: picked, uploads: [], checks: pickedChecks() };
 		}
+		const php = document.getElementById( 'urh-php' );
 		const items = Array.from( document.querySelectorAll( 'input[name="urh_items[]"]:checked' ) ).map( ( input ) => input.value );
 		return { kind: 'update', items, php: php ? php.value : '', chosen: [], uploads: [], checks: pickedChecks() };
 	}
@@ -2090,10 +2103,10 @@
 	 */
 	function refreshStart() {
 		const start = document.getElementById( 'urh-start' );
-		const box = document.querySelector( '.urh-estimate' );
 		if ( ! start ) {
 			return;
 		}
+		const box = document.querySelector( '.urh-estimate' );
 		const state = box ? box.getAttribute( 'data-state' ) : 'ok';
 		const chosenNow = selection();
 		const empty = chosenNow.kind === 'update' ? ! chosenNow.items.length && ! chosenNow.php : ! chosenNow.items.length && ! chosenNow.uploads.length;
@@ -2103,8 +2116,8 @@
 	/**
 	 * Puts a new size box on the screen.
 	 *
-	 * @param {HTMLElement} box      The box to replace.
-	 * @param {string}      html     Escaped HTML from the server.
+	 * @param {HTMLElement} box  The box to replace.
+	 * @param {string}      html Escaped HTML from the server.
 	 */
 	function showEstimate( box, html ) {
 		const holder = document.createElement( 'div' );
@@ -2133,6 +2146,7 @@
 			const pending = h(
 				'div',
 				{ className: 'urh-estimate urh-estimate-pending', 'data-state': 'pending', 'aria-busy': 'true' },
+				// eslint-disable-next-line @wordpress/i18n-ellipsis -- changing it would change a translated string on screen, which is not a lint fix.
 				h( 'p', null, h( 'span', { className: 'spinner is-active' } ), ' ', __( 'Estimating the size of the copy...', 'update-rehearsal' ) )
 			);
 			box.replaceWith( pending );
@@ -2172,6 +2186,7 @@
 		const pending = h(
 			'div',
 			{ className: 'urh-estimate urh-estimate-pending', 'data-state': 'pending', 'aria-busy': 'true' },
+			// eslint-disable-next-line @wordpress/i18n-ellipsis -- changing it would change a translated string on screen, which is not a lint fix.
 			h( 'p', null, h( 'span', { className: 'spinner is-active' } ), ' ', __( 'Measuring the copy again...', 'update-rehearsal' ) )
 		);
 		box.replaceWith( pending );
@@ -2205,10 +2220,10 @@
 	 */
 	function renderChosen() {
 		const list = document.getElementById( 'urh-chosen' );
-		const empty = document.getElementById( 'urh-chosen-empty' );
 		if ( ! list ) {
 			return;
 		}
+		const empty = document.getElementById( 'urh-chosen-empty' );
 		list.textContent = '';
 		chosen.forEach( ( item, index ) => {
 			list.append(
@@ -2275,10 +2290,10 @@
 	 */
 	async function search( term, pickIt ) {
 		const results = document.getElementById( 'urh-results' );
-		const spinner = document.querySelector( '.urh-search-spinner' );
 		if ( ! results || ! term.trim() ) {
 			return;
 		}
+		const spinner = document.querySelector( '.urh-search-spinner' );
 		results.setAttribute( 'aria-busy', 'true' );
 		results.textContent = '';
 		if ( spinner ) {

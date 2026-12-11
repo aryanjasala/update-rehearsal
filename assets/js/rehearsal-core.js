@@ -3,6 +3,9 @@
  *
  * No WordPress or browser dependencies, so the same file runs on the rehearsal
  * screen (as window.updateRehearsalCore) and in Node unit tests (as a module).
+ *
+ * @param {Object}             root    The global object, when there is no module system.
+ * @param {function(): Object} factory Builds the helpers.
  */
 ( function ( root, factory ) {
 	if ( typeof module === 'object' && module.exports ) {
@@ -10,6 +13,7 @@
 	} else {
 		root.updateRehearsalCore = factory();
 	}
+// eslint-disable-next-line no-undef -- self is the browser's global object, and the typeof check keeps it from being read where it does not exist.
 } )( typeof self !== 'undefined' ? self : this, function () {
 	'use strict';
 
@@ -65,7 +69,7 @@
 			let pattern;
 			try {
 				pattern = new RegExp( rule, 'gi' );
-			} catch ( error ) {
+			} catch {
 				return;
 			}
 			out = out.replace( pattern, '' );
@@ -375,7 +379,7 @@
 			if ( regex ) {
 				try {
 					return new RegExp( regex[ 1 ], regex[ 2 ] ).test( haystack );
-				} catch ( error ) {
+				} catch {
 					return false;
 				}
 			}
@@ -449,6 +453,7 @@
 		const extra = typeof opts.normalise === 'function' ? opts.normalise : ( html ) => html;
 		const fresh = newErrors( before.errors, after.errors );
 		const reasons = [];
+		// eslint-disable-next-line no-shadow -- this page's verdict, which raise() updates and the result returns as verdict.
 		let verdict = 'green';
 		const raise = ( level ) => {
 			if ( level === 'red' || ( level === 'amber' && verdict === 'green' ) ) {
@@ -636,9 +641,9 @@
 	/**
 	 * Puts a page's HTML in a frame safely: no scripts, assets from the live site.
 	 *
-	 * @param {string} html     Page HTML from the copy.
-	 * @param {string} copyUrl  Address of the copy.
-	 * @param {string} liveUrl  Address of the live site.
+	 * @param {string} html    Page HTML from the copy.
+	 * @param {string} copyUrl Address of the copy.
+	 * @param {string} liveUrl Address of the live site.
 	 * @return {string} HTML for a sandboxed srcdoc frame.
 	 */
 	function previewHtml( html, copyUrl, liveUrl ) {
@@ -742,10 +747,10 @@
 	/**
 	 * What adding a plugin added in the copy.
 	 *
-	 * @param {Object}   before   Reading before: tables, options, autoload_bytes, cron.
-	 * @param {Object}   after    Reading after.
-	 * @param {string[]} menuNew  Admin screens the plugin added.
-	 * @param {Object[]} assets   Front-end files: url, type, bytes, pages.
+	 * @param {Object}   before  Reading before: tables, options, autoload_bytes, cron.
+	 * @param {Object}   after   Reading after.
+	 * @param {string[]} menuNew Admin screens the plugin added.
+	 * @param {Object[]} assets  Front-end files: url, type, bytes, pages.
 	 * @return {Object} The "added" part of a report.
 	 */
 	function addedReport( before, after, menuNew, assets ) {
@@ -765,8 +770,8 @@
 	/**
 	 * What removing a plugin left behind in the copy.
 	 *
-	 * @param {Object}   after     Reading after, with orphans: shortcodes and blocks left in page content.
-	 * @param {string[]} menuGone  Admin screens that went missing.
+	 * @param {Object}   after    Reading after, with orphans: shortcodes and blocks left in page content.
+	 * @param {string[]} menuGone Admin screens that went missing.
 	 * @return {Object} The "removed" part of a report.
 	 */
 	function removedReport( after, menuGone ) {
@@ -976,6 +981,7 @@
 	function groupByLogin( urls ) {
 		const rank = ( url ) => {
 			const login = loginOf( url );
+			// eslint-disable-next-line no-nested-ternary -- visitors, then administrators, then other roles, kept as written.
 			return login === '' ? 0 : login === 'administrator' ? 1 : 2;
 		};
 		return ( urls || [] )
