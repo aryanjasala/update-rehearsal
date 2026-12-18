@@ -216,6 +216,56 @@ class Database {
 	}
 
 	/**
+	 * Every column of a table's primary key, in key order.
+	 *
+	 * @param string $table Table name.
+	 * @return string[] Column names, or an empty list when the table has no primary key.
+	 */
+	public function key_columns( string $table ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Export reads the live schema.
+		$keys = $wpdb->get_results( $wpdb->prepare( 'SHOW KEYS FROM %i WHERE Key_name = %s', $table, 'PRIMARY' ), ARRAY_A );
+		if ( ! is_array( $keys ) ) {
+			return array();
+		}
+		$columns = array();
+		foreach ( $keys as $key ) {
+			$name = (string) ( $key['Column_name'] ?? '' );
+			if ( '' !== $name ) {
+				$columns[] = $name;
+			}
+		}
+
+		return $columns;
+	}
+
+	/**
+	 * Where the first read of a table starts, so every later read is stable.
+	 *
+	 * One numeric key pages by that key. A composite key pages by all of its columns,
+	 * in order. A table without a key pages by offset over every column, in order.
+	 *
+	 * @param string $table Table name.
+	 * @return array{key?: string, after?: int, keys?: string[], offset?: int}
+	 */
+	public function start_cursor( string $table ): array {
+		$key = $this->primary_key( $table );
+		if ( '' !== $key ) {
+			return array(
+				'key'   => $key,
+				'after' => PHP_INT_MIN,
+			);
+		}
+		$columns = $this->key_columns( $table );
+		if ( count( $columns ) > 1 ) {
+			return array( 'keys' => $columns );
+		}
+
+		return array( 'offset' => 0 );
+	}
+
+	/**
 	 * Exports the next rows of a table.
 	 *
 	 * @param string $table  Table name.
@@ -226,24 +276,37 @@ class Database {
 	public function export_rows( string $table, array $cursor, int $limit ): array {
 		global $wpdb;
 
-		$key = (string) ( $cursor['key'] ?? '' );
-		if ( '' !== $key ) {
+		$key  = (string) ( $cursor['key'] ?? '' );
+		$keys = array_values( array_filter( array_map( 'strval', (array) ( $cursor['keys'] ?? array() ) ) ) );
+		if ( array() !== $keys ) {
+			$rows = $this->composite_rows( $table, $keys, (array) ( $cursor['after'] ?? array() ), $limit );
+		} elseif ( '' !== $key ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Export reads rows in batches.
 			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE %i > %d ORDER BY %i ASC LIMIT %d', $table, $key, (int) ( $cursor['after'] ?? 0 ), $key, $limit ), ARRAY_A );
 		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Export reads rows in batches.
-			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i LIMIT %d, %d', $table, (int) ( $cursor['offset'] ?? 0 ), $limit ), ARRAY_A );
+			$rows = $this->offset_rows( $table, (int) ( $cursor['offset'] ?? 0 ), $limit );
 		}
 		$rows = is_array( $rows ) ? $rows : array();
 
 		$next = null;
 		if ( count( $rows ) >= $limit ) {
-			$next = '' !== $key
+			$last = end( $rows );
+			$next = array() !== $keys
+				? array(
+					'keys'  => $keys,
+					'after' => array_map(
+						static function ( string $column ) use ( $last ): string {
+							return (string) $last[ $column ];
+						},
+						$keys
+					),
+				)
+				: ( '' !== $key
 				? array(
 					'key'   => $key,
 					'after' => (int) end( $rows )[ $key ],
 				)
-				: array( 'offset' => (int) ( $cursor['offset'] ?? 0 ) + count( $rows ) );
+				: array( 'offset' => (int) ( $cursor['offset'] ?? 0 ) + count( $rows ) ) );
 		}
 
 		$scrub = $this->settings->scrub_users();
@@ -259,6 +322,64 @@ class Database {
 			'rows'   => count( $kept ),
 			'cursor' => $next,
 		);
+	}
+
+	/**
+	 * Reads the next rows of a table with a composite key, after the last key seen.
+	 *
+	 * @param string   $table Table name.
+	 * @param string[] $keys  Key columns, in key order.
+	 * @param array    $after Values of the last key read, one per column; empty for the first read.
+	 * @param int      $limit Rows to read.
+	 * @return array|null
+	 */
+	private function composite_rows( string $table, array $keys, array $after, int $limit ): ?array {
+		global $wpdb;
+
+		$holders = implode( ',', array_fill( 0, count( $keys ), '%i' ) );
+		$sql     = 'SELECT * FROM %i';
+		$args    = array( $table );
+		if ( count( $after ) === count( $keys ) ) {
+			$sql .= ' WHERE (' . $holders . ') > (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ')';
+			$args = array_merge( $args, $keys, array_map( 'strval', array_values( $after ) ) );
+		}
+		$sql .= ' ORDER BY ' . $holders . ' LIMIT %d';
+		$args = array_merge( $args, $keys, array( $limit ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Export reads rows in batches; the placeholders are built from the key columns.
+		return $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
+	}
+
+	/**
+	 * Reads the next rows of a table by offset, in a fixed order so no row moves between reads.
+	 *
+	 * @param string $table  Table name.
+	 * @param int    $offset Rows to skip.
+	 * @param int    $limit  Rows to read.
+	 * @return array|null
+	 */
+	private function offset_rows( string $table, int $offset, int $limit ): ?array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Export reads the live schema.
+		$info  = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table ), ARRAY_A );
+		$names = array();
+		foreach ( is_array( $info ) ? $info : array() as $column ) {
+			if ( '' !== (string) ( $column['Field'] ?? '' ) ) {
+				$names[] = (string) $column['Field'];
+			}
+		}
+		$sql  = 'SELECT * FROM %i';
+		$args = array( $table );
+		if ( array() !== $names ) {
+			$sql .= ' ORDER BY ' . implode( ',', array_fill( 0, count( $names ), '%i' ) );
+			$args = array_merge( $args, $names );
+		}
+		$sql .= ' LIMIT %d, %d';
+		$args = array_merge( $args, array( $offset, $limit ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Export reads rows in batches; the placeholders are built from the column names.
+		return $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
 	}
 
 	/**
