@@ -98,6 +98,8 @@ Under the message the screen lists the biggest tables that are not WordPress tab
 | `update_rehearsal_test_urls` | filter | `( array $urls )`. The pages requested before and after. Each entry: `path` (relative to the home page), `label`, `admin` (an admin screen), `as` (the role to log in as: empty for a visitor, `administrator` for admin screens), `compare` (diff the HTML; off for admin screens). Plain strings work too |
 | `update_rehearsal_normalise_html` | filter | `( string[] $patterns )`. JavaScript regular expression sources removed from each page before the comparison, with the `gi` flags |
 | `update_rehearsal_ignored_errors` | filter | `( string[] $patterns )`. Errors that never count: plain text found in the message or path, or `/regex/flags` |
+| `update_rehearsal_require_bundle_proof` | filter | `( bool $required, array $report )`. Whether a report must name a bundle this site built for the person who sends it, with the same updates and versions. A report that does not match is stored and shown with a note, but is not remembered as the verdict next to the update. Default true |
+| `update_rehearsal_bundle_proof_lifetime` | filter | `( int $seconds )`. How long after a bundle was built a report for it is accepted. Between one hour and one week. Default one day |
 | `update_rehearsal_verdict` | filter | `( string $verdict, array $report )`. The verdict before the report is stored. Must return green, amber or red |
 | `update_rehearsal_playground_remote_url` | filter | `( string $url )`. The `remote.html` to boot, for a self-hosted Playground. Default `https://playground.wordpress.net/remote.html` |
 | `update_rehearsal_php_versions` | filter | `( array $versions )`. PHP versions offered for the copy. Default 7.4 to 8.5 |
