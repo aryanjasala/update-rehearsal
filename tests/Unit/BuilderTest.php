@@ -417,6 +417,38 @@ final class BuilderTest extends PluginTestCase {
 		$this->assertFalse( Builder::valid_id( str_repeat( 'g', 32 ) ) );
 	}
 
+	public function test_a_second_step_for_a_bundle_in_progress_does_nothing(): void {
+		$builder = $this->builder();
+		$id      = $builder->create( array( 'items' => array( $this->item['key'] ) ) )['id'];
+		$dir     = Limits::work_dir() . $id . '/';
+		$before  = file_get_contents( $dir . 'job.json' );
+
+		mkdir( $dir . 'step.lock' );
+		$state = $builder->step( $id );
+
+		$this->assertSame( $before, file_get_contents( $dir . 'job.json' ), 'the busy request leaves the bundle as it was' );
+		$this->assertSame( $id, $state['id'] );
+
+		rmdir( $dir . 'step.lock' );
+		$builder->step( $id );
+		$this->assertDirectoryDoesNotExist( $dir . 'step.lock', 'the lock is released after a step' );
+		$this->assertNotSame( $before, file_get_contents( $dir . 'job.json' ) );
+	}
+
+	public function test_a_lock_left_by_a_crashed_request_is_taken_over(): void {
+		$builder = $this->builder();
+		$id      = $builder->create( array( 'items' => array( $this->item['key'] ) ) )['id'];
+		$dir     = Limits::work_dir() . $id . '/';
+		$before  = file_get_contents( $dir . 'job.json' );
+
+		mkdir( $dir . 'step.lock' );
+		touch( $dir . 'step.lock', time() - 3600 );
+		$builder->step( $id );
+
+		$this->assertNotSame( $before, file_get_contents( $dir . 'job.json' ) );
+		$this->assertDirectoryDoesNotExist( $dir . 'step.lock' );
+	}
+
 	public function test_cleanup_removes_bundles_older_than_their_lifetime(): void {
 		$builder = $this->builder();
 		$old     = $builder->create( array(), 'cli' )['id'];
