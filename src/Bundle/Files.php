@@ -58,16 +58,15 @@ final class Files {
 	 * @return bool True when this request now holds the lock.
 	 */
 	public static function lock( string $path, int $ttl ): bool {
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Atomic by design: fails when the folder exists.
-		if ( @mkdir( $path ) ) {
-			return true;
-		}
-		$age = time() - (int) filemtime( $path );
-		if ( is_dir( $path ) && $age > $ttl ) {
+		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPressVIPMinimum.Functions.RestrictedFunctions.directory_mkdir -- Atomic by design: fails when the folder exists.
+			if ( @mkdir( $path ) ) {
+				return true;
+			}
+			if ( ! is_dir( $path ) || time() - (int) filemtime( $path ) <= $ttl ) {
+				return false;
+			}
 			self::unlock( $path );
-
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Atomic by design.
-			return @mkdir( $path );
 		}
 
 		return false;
