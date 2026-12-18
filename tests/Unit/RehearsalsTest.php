@@ -7,6 +7,7 @@
 
 namespace AryanX\Axle\UpdateRehearsal\Tests\Unit;
 
+use AryanX\Axle\UpdateRehearsal\Bundle\Ledger;
 use AryanX\Axle\UpdateRehearsal\Rehearsals;
 use AryanX\Axle\UpdateRehearsal\Tests\Doubles\Post;
 use AryanX\Axle\UpdateRehearsal\Tests\Doubles\User;
@@ -81,8 +82,51 @@ final class RehearsalsTest extends PluginTestCase {
 				'from' => '8.3',
 				'to'   => '8.4',
 			),
+			'bundle'  => array( 'id' => str_repeat( 'b', 32 ) ),
 			'urls'    => array( array( 'path' => '/' ) ),
 		);
+	}
+
+	/**
+	 * Notes the bundle the sample report names, as the builder does.
+	 *
+	 * @param int $user Who asked for it.
+	 */
+	private function built( int $user = 1 ): void {
+		Ledger::note( str_repeat( 'b', 32 ), $user, array( array( 'key' => 'plugin:shop-kit/shop-kit.php', 'to' => '2.1' ) ), '8.4' );
+	}
+
+	public function test_a_report_for_a_bundle_the_server_built_is_remembered(): void {
+		$this->built();
+		$saved = ( new Rehearsals() )->save( $this->report(), 1 );
+
+		$this->assertTrue( $saved['report']['verified'] );
+		$this->assertSame( 'green', ( new Rehearsals() )->latest( 'plugin:shop-kit/shop-kit.php', '2.1' )['verdict'] );
+	}
+
+	public function test_a_report_nobody_built_a_bundle_for_is_stored_but_not_remembered(): void {
+		$rehearsals = new Rehearsals();
+
+		// No bundle at all.
+		$rehearsals->save( $this->report(), 1 );
+		// Built for someone else.
+		$this->built( 2 );
+		$rehearsals->save( $this->report(), 1 );
+		// Another version than the one built.
+		$this->built();
+		$other                   = $this->report();
+		$other['items'][0]['to'] = '9.9';
+		$rehearsals->save( $other, 1 );
+
+		$this->assertArrayNotHasKey( Rehearsals::LATEST_OPTION, $this->options );
+		$this->assertCount( 3, $this->posts );
+	}
+
+	public function test_the_proof_can_be_switched_off_with_a_filter(): void {
+		Filters\expectApplied( 'update_rehearsal_require_bundle_proof' )->andReturn( false );
+		( new Rehearsals() )->save( $this->report(), 1 );
+
+		$this->assertArrayHasKey( 'plugin:shop-kit/shop-kit.php', $this->options[ Rehearsals::LATEST_OPTION ] );
 	}
 
 	public function test_register_adds_the_post_type_on_init(): void {
@@ -103,6 +147,7 @@ final class RehearsalsTest extends PluginTestCase {
 	}
 
 	public function test_save_stores_the_report_remembers_each_update_and_fires_finished(): void {
+		$this->built();
 		Actions\expectDone( 'update_rehearsal_rehearsal_finished' )->once()->with(
 			\Mockery::on(
 				static function ( $report ) {
@@ -187,6 +232,7 @@ final class RehearsalsTest extends PluginTestCase {
 	}
 
 	public function test_latest_only_counts_the_version_on_offer(): void {
+		$this->built();
 		$rehearsals = new Rehearsals();
 		$rehearsals->save( $this->report( 'amber' ), 1 );
 
