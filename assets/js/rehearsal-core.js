@@ -1015,9 +1015,9 @@
 	 * together. After a culprit is found the rest is tried once: if it is fine it
 	 * is safe to update, if not the search goes on in the rest.
 	 *
-	 * @param {string[]}                          keys    Update keys that fail together.
+	 * @param {string[]}                             keys    Update keys that fail together.
 	 * @param {function(string[]): Promise<boolean>} fails   Whether a subset breaks the copy.
-	 * @param {number}                            maxRuns Most probes to spend.
+	 * @param {number}                               maxRuns Most probes to spend.
 	 * @return {Promise<{culprits: string[][], safe: string[], interaction: boolean, gaveUp: boolean, runs: number, steps: Object[]}>} Result.
 	 */
 	async function bisect( keys, fails, maxRuns ) {

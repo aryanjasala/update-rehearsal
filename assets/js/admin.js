@@ -1171,7 +1171,7 @@
 							? sprintf( /* translators: %s: plugin names. */ __( 'These updates break the copy only together: %s.', 'update-rehearsal' ), culprit )
 							: sprintf( /* translators: %s: plugin names. */ __( 'Found by splitting the updates: %s breaks the copy.', 'update-rehearsal' ), culprit )
 					);
-				} catch ( bisectError ) {
+				} catch {
 					// The verdict already stands: a failed search only means no name for the culprit.
 					report.reasons.push( __( 'Trying the updates in halves to find the one at fault did not finish.', 'update-rehearsal' ) );
 				}
@@ -2542,12 +2542,12 @@
 		if ( selectAll ) {
 			const boxes = () => Array.from( document.querySelectorAll( 'input[name="urh_items[]"]' ) );
 			selectAll.addEventListener( 'change', () => {
-				boxes().forEach( ( box ) => {
-					box.checked = selectAll.checked;
+				boxes().forEach( ( tick ) => {
+					tick.checked = selectAll.checked;
 				} );
 				refreshStart();
 			} );
-			boxes().forEach( ( box ) => box.addEventListener( 'change', () => {
+			boxes().forEach( ( tick ) => tick.addEventListener( 'change', () => {
 				selectAll.checked = boxes().every( ( other ) => other.checked );
 			} ) );
 		}
