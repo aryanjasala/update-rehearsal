@@ -124,6 +124,10 @@ It stays in your browser. It goes into the copy and nowhere else, and it is not 
 
 Yes. Choose "Deactivate and delete" and the copy deactivates the plugin and deletes it with its uninstall code. The report lists shortcodes and blocks left without it on the pages checked. This site keeps the plugin until you do it yourself, and the link in the report asks first.
 
+= Can I rehearse every pending update at once? =
+
+Yes: tick "Select all" in the update table. If the set turns red and holds two or more plugin or theme updates, the rehearsal tries parts of the set on fresh copies to name the update that breaks it, and marks the rest as safe when they pass together. The search starts at most 8 extra copies (`update_rehearsal_bisect_runs` changes that, 0 turns it off).
+
 = Is the copy exactly my site? =
 
 Close, not exact. Playground runs WordPress on SQLite instead of MySQL, with the latest release of your WordPress branch (6.6.5 for a site on 6.6.2, for example), and without your wp-config.php constants, your server setup or your uploads. If a table does not load into SQLite, the report lists it. Because the before and after copies share all of that, the comparison between them is still fair.
