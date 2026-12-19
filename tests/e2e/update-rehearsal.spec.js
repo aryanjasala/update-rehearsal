@@ -11,7 +11,7 @@ const rehearsals = () => JSON.parse( wp( 'update-rehearsal', 'list', '--format=j
 const show = ( id ) => JSON.parse( wp( 'update-rehearsal', 'show', String( id ), '--format=json' ) );
 const updates = () => JSON.parse( wp( 'update-rehearsal', 'updates', '--format=json' ) );
 const resetRehearsals = () => {
-	wpEval( "foreach ( get_posts( array( 'post_type' => 'upd_rehearsal', 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ) ) as $id ) { wp_delete_post( $id, true ); } delete_option( 'update_rehearsal_latest' ); delete_option( 'update_rehearsal_settings' ); delete_option( 'urh_e2e_cap' ); delete_option( 'urh_e2e_rtl' ); delete_transient( 'update_rehearsal_code_size' );" );
+	wpEval( "foreach ( get_posts( array( 'post_type' => 'upd_rehearsal', 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ) ) as $id ) { wp_delete_post( $id, true ); } delete_option( 'update_rehearsal_latest' ); delete_option( 'update_rehearsal_settings' ); delete_option( 'urh_e2e_cap' ); delete_option( 'urh_e2e_rtl' ); delete_option( 'urh_e2e_proof' ); delete_transient( 'update_rehearsal_code_size' );" );
 };
 
 // Reads a zip inside the test site and returns its file names and a few files.
@@ -218,6 +218,14 @@ test.describe( 'Update Rehearsal', () => {
 		expect( part.names.some( ( name ) => name.startsWith( 'wp-content/uploads/' ) ) ).toBe( false );
 
 		wpEval( "delete_transient( 'urh_e2e_secret' ); delete_option( 'urh_e2e_kept' ); @unlink( '/tmp/urh-e2e.zip' ); @unlink( '/tmp/urh-e2e-part.zip' );" );
+	} );
+
+	test( 'a report that names no bundle this site built is stored but never shown as a verdict', async ( { rest } ) => {
+		wpEval( "update_option( 'urh_e2e_proof', 1 );" );
+		const saved = await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: report( 'green' ) } );
+		expect( saved.status ).toBe( 200 );
+		expect( rehearsals()[ 0 ] ).toMatchObject( { id: saved.body.id } );
+		expect( updates().find( ( item ) => item.key === KEY )?.verdict ).toBeUndefined();
 	} );
 
 	test( 'a stored report shows on the Plugins screen, in History and on its own page, and WP-CLI lists it', async ( { page, rest } ) => {
