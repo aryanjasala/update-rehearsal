@@ -124,6 +124,10 @@ It stays in your browser. It goes into the copy and nowhere else, and it is not 
 
 Yes. Choose "Deactivate and delete" and the copy deactivates the plugin and deletes it with its uninstall code. The report lists shortcodes and blocks left without it on the pages checked. This site keeps the plugin until you do it yourself, and the link in the report asks first.
 
+= Does it rehearse by itself when an update appears? =
+
+No. The copy runs in your browser, so a person has to start it. What the plugin does without you: it notes when each update first showed up, lists the ones nobody rehearsed on the Update Rehearsal screen, and Tools > Site Health warns when one has waited more than 3 days (change it with the `update_rehearsal_warn_after_days` filter). A result is kept per update version, so a rehearsal by one admin counts for everyone. `wp update-rehearsal updates` shows the same list.
+
 = Is the copy exactly my site? =
 
 Close, not exact. Playground runs WordPress on SQLite instead of MySQL, with the latest release of your WordPress branch (6.6.5 for a site on 6.6.2, for example), and without your wp-config.php constants, your server setup or your uploads. If a table does not load into SQLite, the report lists it. Because the before and after copies share all of that, the comparison between them is still fair.
