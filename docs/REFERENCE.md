@@ -1,6 +1,6 @@
 # Reference
 
-## Rehearsal steps
+## How a rehearsal runs
 
 | Step | Where | What happens |
 | --- | --- | --- |
@@ -76,10 +76,10 @@ A page whose status changed says so in the Changes column, such as "Page broke: 
 
 The limit counts what your browser downloads: the zipped parts, not the files on disk. Code and SQL shrink to about a quarter once zipped, images and fonts hardly at all.
 
-- The estimate on the Rehearse tab adds the tables copied in full and the plugin and theme code, each times how much of it is left once zipped (`update_rehearsal_pack_ratios`). It runs a little high on purpose.
-- The build adds up the real size of each zipped part and stops as soon as the total passes the limit.
-- Measuring the code reads the size of every file, which takes seconds on a site with tens of thousands of them. So it happens once, after the screen loads ("Estimating the size of the copy..."), and the result is kept in the `update_rehearsal_code_size` transient for a day (`update_rehearsal_estimate_lifetime`). Installing, updating, turning on or off or deleting a plugin or theme forgets it, and so does saving the settings. "Measure again" on the screen, or `wp update-rehearsal estimate --fresh`, reads the files again. Site Health only reads the stored size.
-- Left out: inactive plugins (unless "Copy inactive plugins too" is on), and development leftovers (`update_rehearsal_skipped_paths`): `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store` and `*.zip` wherever they are, and `/tests` and `/test` at the top of a plugin or theme. Composer packages a plugin or theme installed for development only, the `dev-package-names` in its `vendor/composer/installed.json`, stay out too, except the files its autoloader loads at start (`update_rehearsal_skip_dev_packages`).
+- **The estimate** on the Rehearse tab adds the tables copied in full and the plugin and theme code, each times how much of it is left once zipped (`update_rehearsal_pack_ratios`). It runs a little high on purpose.
+- **The build** adds up the real size of each zipped part and stops as soon as the total passes the limit.
+- **Measuring the code** reads the size of every file, which takes seconds on a site with tens of thousands of them. So it happens once, after the screen loads ("Estimating the size of the copy..."), and the result is kept in the `update_rehearsal_code_size` transient for a day (`update_rehearsal_estimate_lifetime`). Installing, updating, turning on or off or deleting a plugin or theme forgets it, and so does saving the settings. "Measure again" on the screen, or `wp update-rehearsal estimate --fresh`, reads the files again. Site Health only reads the stored size.
+- **What stays out**: inactive plugins (unless "Copy inactive plugins too" is on), and development leftovers (`update_rehearsal_skipped_paths`): `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store`, `*.zip`, `error_log`, `*.log`, `.env*`, `*.sql`, `*.bak`, `*.sqlite`, `wp-config*.php` and `.htpasswd` wherever they are, and `/tests` and `/test` at the top of a plugin or theme. A symbolic link that leads outside the plugin or theme folder is not followed. Composer packages a plugin or theme installed for development only, the `dev-package-names` in its `vendor/composer/installed.json`, stay out too, except the files its autoloader loads at start (`update_rehearsal_skip_dev_packages`).
 
 Over the limit, the message names what makes the copy big: the biggest plugin and theme folders when code is most of it, the biggest tables when the database is.
 
@@ -98,11 +98,14 @@ Under the message the screen lists the biggest tables that are not WordPress tab
 | `update_rehearsal_test_urls` | filter | `( array $urls )`. The pages requested before and after. Each entry: `path` (relative to the home page), `label`, `admin` (an admin screen), `as` (the role to log in as: empty for a visitor, `administrator` for admin screens), `compare` (diff the HTML; off for admin screens). Plain strings work too |
 | `update_rehearsal_normalise_html` | filter | `( string[] $patterns )`. JavaScript regular expression sources removed from each page before the comparison, with the `gi` flags |
 | `update_rehearsal_ignored_errors` | filter | `( string[] $patterns )`. Errors that never count: plain text found in the message or path, or `/regex/flags` |
+| `update_rehearsal_require_bundle_proof` | filter | `( bool $required, array $report )`. Whether a report must name a bundle this site built for the person who sends it, with the same updates and versions. A report that does not match is stored and shown with a note, but is not remembered as the verdict next to the update. Default true |
+| `update_rehearsal_bundle_proof_lifetime` | filter | `( int $seconds )`. How long after a bundle was built a report for it is accepted. Between one hour and one week. Default one day |
 | `update_rehearsal_verdict` | filter | `( string $verdict, array $report )`. The verdict before the report is stored. Must return green, amber or red |
 | `update_rehearsal_playground_remote_url` | filter | `( string $url )`. The `remote.html` to boot, for a self-hosted Playground. Default `https://playground.wordpress.net/remote.html` |
 | `update_rehearsal_php_versions` | filter | `( array $versions )`. PHP versions offered for the copy. Default 7.4 to 8.5 |
+| `update_rehearsal_not_covered` | filter | `( array $notes, array $job )`. What the report says the copy could not run or test. Each note has `id`, `label` and `detail`. Default: outgoing requests, email, scheduled tasks, drop-ins left out and tables copied without rows |
 | `update_rehearsal_dropins_to_skip` | filter | `( string[] $files )`. Drop-ins left out. Default `object-cache.php`, `advanced-cache.php`, `db.php`. `db.php` always stays out |
-| `update_rehearsal_skipped_paths` | filter | `( string[] $patterns )`. Files and folders never copied from plugins and themes. A name or shell pattern matches anywhere; a leading slash matches from the top of the plugin or theme folder. Default `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store`, `*.zip`, `/tests`, `/test` |
+| `update_rehearsal_skipped_paths` | filter | `( string[] $patterns )`. Files and folders never copied from plugins and themes. A name or shell pattern matches anywhere; a leading slash matches from the top of the plugin or theme folder. Default `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store`, `*.zip`, `/tests`, `/test`, `error_log`, `*.log`, `.env*`, `*.sql`, `*.bak`, `*.sqlite`, `wp-config*.php`, `.htpasswd` |
 | `update_rehearsal_skip_dev_packages` | filter | `( bool $skip )`. Leave out Composer packages installed for development only, keeping their autoloaded files. Default true |
 | `update_rehearsal_pack_ratios` | filter | `( array $ratios )`. How much of each file type the estimate expects to be left once zipped, by lower-case extension, plus `database` (0.25) and `default` (0.5). Clamped to 0.01 to 1 |
 | `update_rehearsal_estimate_lifetime` | filter | `( int $seconds )`. How long the measured code size is kept. Default 1 day, at least 1 minute |
@@ -111,7 +114,7 @@ Under the message the screen lists the biggest tables that are not WordPress tab
 | `update_rehearsal_rows_per_query` | filter | `( int $rows )`. Rows read per query while exporting. Default 500, between 10 and 10000 |
 | `update_rehearsal_step_seconds` | filter | `( int $seconds )`. How long one build request runs. Default 8, between 1 and 60 |
 | `update_rehearsal_bundle_lifetime` | filter | `( int $seconds )`. How long bundle files stay before the clean-up removes them. Default 1 hour |
-| `update_rehearsal_work_dir` | filter | `( string $dir )`. Where bundles are built. Default `update-rehearsal/` in the system temp folder |
+| `update_rehearsal_work_dir` | filter | `( string $dir )`. Where bundles are built. Default `update-rehearsal/` in the uploads folder. A folder inside the WordPress folder or wp-content, other than uploads, is ignored |
 | `update_rehearsal_retention_days` | filter | `( int $days )`. How long reports are kept. Default 90, or the setting |
 | `update_rehearsal_over_limit_message` | filter | `( string $message, array $estimate )`. What people read when the site is over the cap. `$estimate` has the sizes on disk and zipped, the biggest tables (`biggest`) and folders (`folders`) |
 | `update_rehearsal_can_rehearse_item` | filter | `( bool $allowed, array $item, int $user_id )`. Whether a person may rehearse one item. Default: they could do it for real (`install_plugins`, `deactivate_plugin` for that plugin, `delete_plugins`) |
@@ -123,7 +126,7 @@ Under the message the screen lists the biggest tables that are not WordPress tab
 | `update_rehearsal_upload_max_bytes` | filter | `( int $bytes )`. The largest zip file that can be chosen in the browser. Default 25 MB, at least 1 MB |
 | `update_rehearsal_asset_limit` | filter | `( int $limit )`. How many new scripts and stylesheets are requested to measure their size. Default 40, between 1 and 200 |
 | `update_rehearsal_recent_limit` | filter | `( int $limit )`. How many recent rehearsals the Rehearse tab lists. Default 10, between 1 and 50 |
-| `update_rehearsal_secret_option_patterns` | filter | `( string[] $patterns )`. Option names, as SQL LIKE patterns, whose value is replaced by an empty string in the copy. Default `%secret%`, `%password%`, `%passwd%`, `%api\_key%`, `%apikey%`, `%api-key%`, `%token%`, `%private\_key%`, `%credential%`, `%\_pass`. A plain on or off value is kept |
+| `update_rehearsal_secret_option_patterns` | filter | `( string[] $patterns )`. Option names, as SQL LIKE patterns, whose value is replaced by an empty string in the copy. Default `%secret%`, `%password%`, `%passwd%`, `%api\_key%`, `%apikey%`, `%api-key%`, `%token%`, `%private\_key%`, `%credential%`, `%\_pass`, `%license%`, `%licence%`, `%salt%`, `%dsn%`, `%webhook%`, `%auth\_key%`, `%auth\_code%`. A plain on or off value is kept |
 | `update_rehearsal_secret_value_patterns` | filter | `( string[] $patterns )`. Regular expressions (with delimiters) for values that look like secrets whatever the option is called, such as `sk_live_` keys, AWS access keys and private key blocks |
 | `update_rehearsal_personal_meta_keys` | filter | `( string[] $keys )`. User, post and order meta keys, as SQL LIKE patterns, whose email, phone or address-index values are replaced. Default the WooCommerce billing and shipping email and phone keys, `_billing_address_index`, `_shipping_address_index`, `_customer_ip_address` and `_customer_user_agent` |
 | `update_rehearsal_scrub_row` | filter | `( array $row, string $table )`. Each row after the built-in replacements, before it goes into the copy. Use it for a form entries table or a CRM |
@@ -284,7 +287,7 @@ Uninstalling deletes the reports, the options, the user meta, the job and the wo
 
 ## Privacy
 
-### Kept and replaced in the copy
+### What the copy keeps and replaces
 
 The same rules run for the copy in the browser and for `wp update-rehearsal bundle` (a zip that may end up as a CI artifact). They apply while "Replace user email addresses and password hashes" is on, or `update_rehearsal_scrub_users` is true. Turning it off copies everything as it is.
 
