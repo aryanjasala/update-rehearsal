@@ -21,7 +21,7 @@
 
 	const config = window.updateRehearsalConfig || {};
 	const core = window.updateRehearsalCore;
-	const { __, sprintf } = window.wp.i18n;
+	const { __, _n, sprintf } = window.wp.i18n;
 	const apiFetch = window.wp.apiFetch;
 	const BUNDLE = '/tmp/urh/bundle';
 	const LOG = '/wordpress/wp-content/debug.log';
@@ -1135,6 +1135,47 @@
 			} );
 			report.errors = errors;
 			report.sources = core.summariseSources( errors );
+
+			// Several updates broke the copy together: try halves of them on fresh copies to name the one at fault.
+			const suspects = packaged.filter( ( item ) => item.type === 'plugin' || item.type === 'theme' ).map( ( item ) => item.key );
+			if ( kind === 'update' && report.verdict === 'red' && ! second && suspects.length > 1 && suspects.length === packaged.length && Number( config.bisectRuns ) > 0 && ! extra.length ) {
+				current = 'compare';
+				const subsetFails = async ( subset ) => {
+					ui.status( sprintf( /* translators: %d: number of updates tried together. */ _n( 'Trying %d update on a fresh copy to find the one that breaks it', 'Trying %d updates together on a fresh copy to find the one that breaks it', subset.length, 'update-rehearsal' ), subset.length ) );
+					const fresh = await boot( ui.frame, manifest.php, manifest.wp_branch );
+					const freshCopy = await loadCopy( fresh, files, Object.assign( { phase: 'after' }, context ) );
+					await applyUpdates( fresh, subset, [] );
+					const pages = await requestPages( fresh, freshCopy, urls, manifest, () => null );
+					const compared = urls.map( ( url, index ) =>
+						core.compareUrl( url, before[ index ], pages[ index ], {
+							siteUrls: urlsSeen.concat( [ freshCopy.url ] ),
+							rules: config.normaliseRules,
+							normalise: ( html, phase ) => hooks().applyFilters( 'updateRehearsal.normaliseHtml', html, { path: url.path, phase } ),
+						} )
+					);
+					return core.verdict( compared ) === 'red';
+				};
+				try {
+					const found = await core.bisect( suspects, subsetFails, Number( config.bisectRuns ) );
+					const nameOf = ( key ) => ( items.find( ( item ) => item.key === key ) || { name: key } ).name;
+					report.bisect = {
+						interaction: found.interaction,
+						gave_up: found.gaveUp,
+						runs: found.runs,
+						culprits: found.culprits.map( ( keys ) => ( { keys, names: keys.map( nameOf ) } ) ),
+						safe: found.safe,
+					};
+					const culprit = found.culprits.map( ( keys ) => keys.map( nameOf ).join( ' + ' ) ).join( '; ' );
+					report.reasons.unshift(
+						found.interaction
+							? sprintf( /* translators: %s: plugin names. */ __( 'These updates break the copy only together: %s.', 'update-rehearsal' ), culprit )
+							: sprintf( /* translators: %s: plugin names. */ __( 'Found by splitting the updates: %s breaks the copy.', 'update-rehearsal' ), culprit )
+					);
+				} catch ( bisectError ) {
+					// The verdict already stands: a failed search only means no name for the culprit.
+					report.reasons.push( __( 'Trying the updates in halves to find the one at fault did not finish.', 'update-rehearsal' ) );
+				}
+			}
 			report.finished = new Date().toISOString();
 			report.duration = Date.now() - started.getTime();
 
@@ -1306,6 +1347,7 @@
 			checksCard( report ),
 			addedCard( report ),
 			removedCard( report ),
+			bisectCard( report ),
 			pagesTable( report, previews ),
 			failedTables( report ),
 		];
@@ -1476,10 +1518,12 @@
 			if ( ! href || report.status === 'failed' ) {
 				return;
 			}
+			// Found safe by the search: the rest of a red set that did not break the copy on its own.
+			const safe = stored.verdict === 'red' && report.bisect && ( report.bisect.safe || [] ).indexOf( item.key ) !== -1;
 			// On red it is a plain link: the report says do not, and it still asks first.
-			const link = h( 'a', { className: stored.verdict === 'red' ? 'urh-update-real urh-update-real--plain' : 'button' + ( stored.verdict === 'green' && item.type !== 'delete' ? ' button-primary' : '' ) + ' urh-update-real', href }, label );
+			const link = h( 'a', { className: stored.verdict === 'red' && ! safe ? 'urh-update-real urh-update-real--plain' : 'button' + ( stored.verdict === 'green' && item.type !== 'delete' ? ' button-primary' : '' ) + ' urh-update-real', href }, label );
 			link.addEventListener( 'click', ( event ) => {
-				let ask = core.updateConfirm( stored.verdict, report.reasons );
+				let ask = safe ? { required: false } : core.updateConfirm( stored.verdict, report.reasons );
 				// Deleting a plugin cannot be undone, whatever the verdict says.
 				if ( item.type === 'delete' && ! ask.required ) {
 					ask = Object.assign( {}, ask, { required: true, level: 'amber' } );
@@ -1971,6 +2015,39 @@
 	}
 
 	/**
+	 * Which update breaks the copy, when several were rehearsed together and the search ran.
+	 *
+	 * @param {Object} report Report.
+	 * @return {HTMLElement|null} Card.
+	 */
+	function bisectCard( report ) {
+		const found = report.bisect;
+		if ( ! found || ! ( found.culprits || [] ).length ) {
+			return null;
+		}
+		const list = ( names ) => names.join( ', ' );
+		return h(
+			'div',
+			{ className: 'axle-card urh-bisect' },
+			h( 'h3', { className: 'axle-card__title' }, found.interaction ? __( 'These updates break the copy together', 'update-rehearsal' ) : __( 'The update that breaks the copy', 'update-rehearsal' ) ),
+			h(
+				'p',
+				{ className: 'description' },
+				sprintf(
+					/* translators: %d: number of copies tried. */
+					_n( 'Found by trying parts of the set on %d fresh copy.', 'Found by trying parts of the set on %d fresh copies.', found.runs, 'update-rehearsal' ),
+					found.runs
+				),
+				found.gave_up ? ' ' + __( 'The search stopped at its limit, so this may be more than the one at fault.', 'update-rehearsal' ) : ''
+			),
+			h( 'ul', null, found.culprits.map( ( culprit ) => h( 'li', null, h( 'strong', null, list( culprit.names ) ) ) ) ),
+			( found.safe || [] ).length
+				? h( 'p', null, sprintf( /* translators: %s: plugin names. */ __( 'The rest were tried together and did not break the copy: %s. Their update links are not marked as red.', 'update-rehearsal' ), list( found.safe.map( ( key ) => ( ( report.items || [] ).find( ( item ) => item.key === key ) || { name: key } ).name ) ) ) )
+				: null
+		);
+	}
+
+	/**
 	 * Tables that did not load into the copy.
 	 *
 	 * @param {Object} report Report.
@@ -2458,6 +2535,21 @@
 					upload.value = '';
 				} );
 			} );
+		}
+
+		// Every pending update at once, to rehearse the whole queue together.
+		const selectAll = document.getElementById( 'urh-select-all' );
+		if ( selectAll ) {
+			const boxes = () => Array.from( document.querySelectorAll( 'input[name="urh_items[]"]' ) );
+			selectAll.addEventListener( 'change', () => {
+				boxes().forEach( ( box ) => {
+					box.checked = selectAll.checked;
+				} );
+				refreshStart();
+			} );
+			boxes().forEach( ( box ) => box.addEventListener( 'change', () => {
+				selectAll.checked = boxes().every( ( other ) => other.checked );
+			} ) );
 		}
 
 		// Remove a plugin: filter the list.
