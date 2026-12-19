@@ -127,6 +127,27 @@ final class RehearsalsTest extends PluginTestCase {
 		$this->assertSame( '2.1', $latest['plugin:shop-kit/shop-kit.php']['to'] );
 	}
 
+	public function test_a_plugin_tried_again_is_the_newest_entry_and_the_oldest_are_cut(): void {
+		$old = array();
+		for ( $i = 0; $i < 200; $i++ ) {
+			$old[ 'plugin:p' . $i . '/p.php' ] = array(
+				'id'      => $i,
+				'verdict' => 'green',
+				'time'    => 1,
+				'to'      => '1',
+			);
+		}
+		$this->options[ Rehearsals::LATEST_OPTION ] = array( 'plugin:shop-kit/shop-kit.php' => array( 'id' => 1, 'verdict' => 'red', 'time' => 1, 'to' => '2.0' ) ) + $old;
+
+		( new Rehearsals() )->save( $this->report(), 1 );
+
+		$latest = $this->options[ Rehearsals::LATEST_OPTION ];
+		$this->assertCount( 200, $latest );
+		$this->assertArrayHasKey( 'plugin:shop-kit/shop-kit.php', $latest, 'the entry just written is kept' );
+		$this->assertSame( 'plugin:shop-kit/shop-kit.php', array_keys( $latest )[198] );
+		$this->assertArrayNotHasKey( 'plugin:p0/p.php', $latest );
+	}
+
 	public function test_dates_carry_their_zone_and_show_in_the_site_format(): void {
 		$this->options['date_format'] = 'j F Y';
 		$this->options['time_format'] = 'g:i a';
