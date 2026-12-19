@@ -87,6 +87,18 @@ final class SiteHealth implements Service {
 			return $this->result( 'recommended', __( 'Update rehearsals cannot build a copy of the site', 'update-rehearsal' ), sprintf( __( 'The work folder %s is not writable. Point the update_rehearsal_work_dir filter at a folder PHP can write to.', 'update-rehearsal' ), $dir ), '' );
 		}
 
+		// Under the web root, an Apache rule is all that keeps the copy of the database from being fetched. Other servers ignore it.
+		global $is_apache, $is_IIS;
+		if ( Limits::work_dir_on_the_web( $dir ) && ! $is_apache && ! $is_IIS ) {
+			return $this->result(
+				'recommended',
+				__( 'The folder where copies are built may be reachable from the web', 'update-rehearsal' ),
+				/* translators: %s: folder path. */
+				sprintf( __( 'Update Rehearsal builds a copy of your database and code in %s, and this server does not read the .htaccess file that keeps it private. Block that folder in your server settings, or point the update_rehearsal_work_dir filter at a folder outside the web root. Each copy is in a folder with a random name and is removed within the hour.', 'update-rehearsal' ), $dir ),
+				''
+			);
+		}
+
 		// Only a stored measurement: Site Health never waits for every plugin file to be read.
 		$estimate = $this->estimate->get( false );
 		if ( $estimate['pending'] ) {
