@@ -137,6 +137,7 @@ abstract class PluginTestCase extends TestCase {
 			}
 		);
 		Functions\when( 'get_temp_dir' )->justReturn( $this->tmp . '/' );
+		Functions\when( 'wp_upload_dir' )->justReturn( array( 'basedir' => $this->tmp . '/uploads', 'baseurl' => 'https://example.test/wp-content/uploads' ) );
 		Functions\when( 'home_url' )->alias(
 			static function ( $path = '' ) {
 				return 'https://example.test' . $path;
