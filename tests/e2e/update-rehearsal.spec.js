@@ -225,7 +225,7 @@ test.describe( 'Update Rehearsal', () => {
 		const saved = await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: report( 'green' ) } );
 		expect( saved.status ).toBe( 200 );
 		expect( rehearsals()[ 0 ] ).toMatchObject( { id: saved.body.id } );
-		expect( updates().find( ( item ) => item.key === KEY )?.verdict ).toBeUndefined();
+		expect( updates().find( ( item ) => item.key === KEY ) ).toMatchObject( { verdict: '' } );
 	} );
 
 	test( 'a stored report shows on the Plugins screen, in History and on its own page, and WP-CLI lists it', async ( { page, rest } ) => {
