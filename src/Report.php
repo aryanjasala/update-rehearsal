@@ -53,16 +53,16 @@ final class Report {
 	 * a list is array( 'list' => shape, 'max' => n ).
 	 */
 	private const SHAPE = array(
-		'status'   => 'key',
-		'kind'     => 'key',
-		'error'    => 'long',
-		'stopped'  => 'bool',
-		'verdict'  => 'key',
-		'reasons'  => array(
+		'status'      => 'key',
+		'kind'        => 'key',
+		'error'       => 'long',
+		'stopped'     => 'bool',
+		'verdict'     => 'key',
+		'reasons'     => array(
 			'list' => 'long',
 			'max'  => 50,
 		),
-		'items'    => array(
+		'items'       => array(
 			'list' => array(
 				'key'  => 'text',
 				'type' => 'key',
@@ -72,18 +72,18 @@ final class Report {
 			),
 			'max'  => 50,
 		),
-		'php'      => array(
+		'php'         => array(
 			'from' => 'text',
 			'to'   => 'text',
 		),
-		'wp'       => array(
+		'wp'          => array(
 			'from' => 'text',
 			'to'   => 'text',
 		),
-		'started'  => 'text',
-		'finished' => 'text',
-		'duration' => 'int',
-		'bundle'   => array(
+		'started'     => 'text',
+		'finished'    => 'text',
+		'duration'    => 'int',
+		'bundle'      => array(
 			'bytes'         => 'int',
 			'tables_failed' => array(
 				'list' => array(
@@ -93,7 +93,15 @@ final class Report {
 				'max'  => 100,
 			),
 		),
-		'urls'     => array(
+		'not_covered' => array(
+			'list' => array(
+				'id'     => 'key',
+				'label'  => 'text',
+				'detail' => 'long',
+			),
+			'max'  => 30,
+		),
+		'urls'        => array(
 			'list' => array(
 				'path'    => 'text',
 				'label'   => 'text',
@@ -130,7 +138,7 @@ final class Report {
 			),
 			'max'  => 100,
 		),
-		'added'    => array(
+		'added'       => array(
 			'tables'         => array(
 				'list' => 'text',
 				'max'  => 100,
@@ -158,7 +166,7 @@ final class Report {
 				'max'  => 100,
 			),
 		),
-		'removed'  => array(
+		'removed'     => array(
 			'shortcodes' => array(
 				'list' => self::LEFT_OVER,
 				'max'  => 50,
@@ -172,7 +180,7 @@ final class Report {
 				'max'  => 50,
 			),
 		),
-		'checks'   => array(
+		'checks'      => array(
 			'list' => array(
 				'id'      => 'text',
 				'kind'    => 'key',
@@ -186,7 +194,7 @@ final class Report {
 			),
 			'max'  => 50,
 		),
-		'errors'   => array(
+		'errors'      => array(
 			'list' => array(
 				'level'   => 'key',
 				'message' => 'long',
@@ -202,7 +210,7 @@ final class Report {
 			),
 			'max'  => 200,
 		),
-		'sources'  => array(
+		'sources'     => array(
 			'list' => array(
 				'type'       => 'key',
 				'slug'       => 'text',
