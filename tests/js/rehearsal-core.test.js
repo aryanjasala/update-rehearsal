@@ -473,3 +473,48 @@ test( 'a broken checkout makes the verdict red, one that never worked makes gree
 	assert.equal( core.withCheckReasons( 'red', both ), 'red' );
 	assert.equal( core.withCheckReasons( 'green', [] ), 'green' );
 } );
+
+// Which updates break the copy: a fake copy fails when it holds any bad key, or a pair together.
+const copyFails = ( bad, pairs = [] ) => async ( subset ) => subset.some( ( key ) => bad.includes( key ) ) || pairs.some( ( pair ) => pair.every( ( key ) => subset.includes( key ) ) );
+
+test( 'bisect finds the one update that breaks the copy and calls the rest safe', async () => {
+	const keys = [ 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' ];
+	const found = await core.bisect( keys, copyFails( [ 'f' ] ), 8 );
+
+	assert.deepEqual( found.culprits, [ [ 'f' ] ] );
+	assert.deepEqual( found.safe, [ 'a', 'b', 'c', 'd', 'e', 'g', 'h' ] );
+	assert.equal( found.interaction, false );
+	assert.ok( found.runs <= 6, 'a few runs per halving plus one for the rest, got ' + found.runs );
+} );
+
+test( 'bisect keeps looking in the rest when it still fails, and finds two culprits', async () => {
+	const found = await core.bisect( [ 'a', 'b', 'c', 'd' ], copyFails( [ 'a', 'd' ] ), 12 );
+
+	assert.deepEqual( found.culprits, [ [ 'a' ], [ 'd' ] ] );
+	assert.deepEqual( found.safe, [ 'b', 'c' ] );
+} );
+
+test( 'bisect reports two updates that only break the copy together', async () => {
+	const found = await core.bisect( [ 'a', 'b', 'c', 'd' ], copyFails( [], [ [ 'a', 'd' ] ] ), 8 );
+
+	assert.equal( found.interaction, true );
+	assert.deepEqual( found.safe, [] );
+	assert.ok( found.culprits[ 0 ].includes( 'a' ) && found.culprits[ 0 ].includes( 'd' ) );
+} );
+
+test( 'bisect stops at the run budget and says so', async () => {
+	const found = await core.bisect( [ 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' ], copyFails( [ 'h' ] ), 2 );
+
+	assert.equal( found.gaveUp, true );
+	assert.equal( found.runs, 2 );
+	assert.ok( found.culprits[ 0 ].includes( 'h' ) );
+	assert.deepEqual( found.safe, [] );
+} );
+
+test( 'bisect with two updates needs one probe when the first is the culprit', async () => {
+	const found = await core.bisect( [ 'a', 'b' ], copyFails( [ 'a' ] ), 8 );
+
+	assert.deepEqual( found.culprits, [ [ 'a' ] ] );
+	assert.deepEqual( found.safe, [ 'b' ] );
+	assert.equal( found.runs, 2 );
+} );

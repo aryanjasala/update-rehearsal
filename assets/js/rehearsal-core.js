@@ -1007,7 +1007,79 @@
 		return ( unit ? value.toFixed( 1 ) : String( value ) ) + ' ' + units[ unit ];
 	}
 
+	/**
+	 * Finds which updates break the copy by trying halves of the set.
+	 *
+	 * The whole set is known to fail. Each probe applies a subset to a fresh copy.
+	 * When neither half fails alone, the two halves interact and are reported
+	 * together. After a culprit is found the rest is tried once: if it is fine it
+	 * is safe to update, if not the search goes on in the rest.
+	 *
+	 * @param {string[]}                          keys    Update keys that fail together.
+	 * @param {function(string[]): Promise<boolean>} fails   Whether a subset breaks the copy.
+	 * @param {number}                            maxRuns Most probes to spend.
+	 * @return {Promise<{culprits: string[][], safe: string[], interaction: boolean, gaveUp: boolean, runs: number, steps: Object[]}>} Result.
+	 */
+	async function bisect( keys, fails, maxRuns ) {
+		const steps = [];
+		const culprits = [];
+		let runs = 0;
+		let gaveUp = false;
+		let interaction = false;
+		let safe = [];
+		let rest = keys.slice();
+		const probe = async ( subset ) => {
+			runs++;
+			const failing = await fails( subset.slice() );
+			steps.push( { keys: subset.slice(), failing: !! failing } );
+			return !! failing;
+		};
+
+		while ( rest.length ) {
+			let set = rest.slice();
+			while ( set.length > 1 ) {
+				const half = Math.ceil( set.length / 2 );
+				const first = set.slice( 0, half );
+				const second = set.slice( half );
+				if ( runs >= maxRuns ) {
+					gaveUp = true;
+					break;
+				}
+				if ( await probe( first ) ) {
+					set = first;
+					continue;
+				}
+				if ( runs >= maxRuns ) {
+					gaveUp = true;
+					break;
+				}
+				if ( await probe( second ) ) {
+					set = second;
+					continue;
+				}
+				interaction = true;
+				break;
+			}
+			culprits.push( set );
+			rest = rest.filter( ( key ) => set.indexOf( key ) === -1 );
+			if ( gaveUp || interaction || ! rest.length ) {
+				break;
+			}
+			if ( runs >= maxRuns ) {
+				gaveUp = true;
+				break;
+			}
+			if ( ! ( await probe( rest ) ) ) {
+				safe = rest;
+				break;
+			}
+		}
+
+		return { culprits, safe, interaction, gaveUp, runs, steps };
+	}
+
 	return {
+		bisect,
 		escapeRegExp,
 		normaliseHtml,
 		visibleText,
