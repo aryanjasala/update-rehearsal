@@ -112,4 +112,13 @@ final class LimitsTest extends PluginTestCase {
 		$this->assertSame( '/srv/rehearsals/', Limits::work_dir() );
 		$this->assertSame( $this->tmp . '/update-rehearsal/', Limits::work_dir() );
 	}
+
+	public function test_bisect_runs_default_to_eight_and_stay_between_zero_and_twenty(): void {
+		$this->assertSame( 8, Limits::bisect_runs() );
+
+		Filters\expectApplied( 'update_rehearsal_bisect_runs' )->times( 3 )->andReturn( -4, 0, 99 );
+		$this->assertSame( 0, Limits::bisect_runs() );
+		$this->assertSame( 0, Limits::bisect_runs() );
+		$this->assertSame( 20, Limits::bisect_runs() );
+	}
 }
