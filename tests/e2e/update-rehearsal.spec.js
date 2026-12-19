@@ -227,7 +227,8 @@ test.describe( 'Update Rehearsal', () => {
 
 		await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: report( 'green' ) } );
 		await page.goto( PAGE );
-		await expect( page.locator( '.urh-waiting' ) ).toHaveCount( 0 );
+		// A pending WordPress core update may still be listed: only the rehearsed plugin must be gone.
+		await expect( page.locator( '.urh-waiting', { hasText: 'Recipe Cards' } ) ).toHaveCount( 0 );
 	} );
 
 	test( 'a stored report shows on the Plugins screen, in History and on its own page, and WP-CLI lists it', async ( { page, rest } ) => {
