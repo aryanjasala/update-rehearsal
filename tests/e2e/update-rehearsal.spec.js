@@ -220,6 +220,23 @@ test.describe( 'Update Rehearsal', () => {
 		wpEval( "delete_transient( 'urh_e2e_secret' ); delete_option( 'urh_e2e_kept' ); @unlink( '/tmp/urh-e2e.zip' ); @unlink( '/tmp/urh-e2e-part.zip' );" );
 	} );
 
+	test( 'select all ticks every pending update, and a report names the update the search found', async ( { page, rest } ) => {
+		await page.goto( PAGE );
+		const box = page.locator( 'input[name="urh_items[]"]' ).first();
+		await expect( box ).not.toBeChecked();
+		await page.locator( '#urh-select-all' ).check();
+		await expect( box ).toBeChecked();
+		await page.locator( '#urh-select-all' ).uncheck();
+		await expect( box ).not.toBeChecked();
+
+		const bisect = { interaction: false, gave_up: false, runs: 3, culprits: [ { keys: [ KEY ], names: [ 'Recipe Cards' ] } ], safe: [] };
+		const saved = await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: Object.assign( report( 'red' ), { bisect } ) } );
+		expect( show( saved.body.id ).report.bisect ).toMatchObject( { runs: 3, culprits: [ { keys: [ KEY ], names: [ 'Recipe Cards' ] } ] } );
+		await page.goto( PAGE + '&rehearsal=' + saved.body.id );
+		await expect( page.locator( '.urh-bisect' ) ).toContainText( 'The update that breaks the copy' );
+		await expect( page.locator( '.urh-bisect' ) ).toContainText( 'Recipe Cards' );
+	} );
+
 	test( 'a stored report shows on the Plugins screen, in History and on its own page, and WP-CLI lists it', async ( { page, rest } ) => {
 		const saved = await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: report( 'green' ) } );
 		expect( saved.status ).toBe( 200 );
