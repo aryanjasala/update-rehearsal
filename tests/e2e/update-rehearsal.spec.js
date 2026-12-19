@@ -237,7 +237,7 @@ test.describe( 'Update Rehearsal', () => {
 		expect( updates().find( ( item ) => item.key === KEY ) ).toMatchObject( { verdict: 'green', rehearsal: saved.body.id } );
 
 		await page.goto( '/wp-admin/plugins.php' );
-		await expect( page.locator( `tr.plugin-update-tr[data-plugin="${ FIXTURE }"] .urh-note` ) ).toHaveText( /Rehearsed (just now|.+ ago): green\./ );
+		await expect( page.locator( `tr.plugin-update-tr[data-plugin="${ FIXTURE }"] .urh-note` ) ).toHaveText( /Rehearsed (just now|.+ ago)( by \w+)?: green\./ );
 
 		await page.goto( PAGE + '&tab=history' );
 		await page.locator( '.urh-history a.row-title', { hasText: 'Recipe Cards 1.0 to 1.1' } ).click();
