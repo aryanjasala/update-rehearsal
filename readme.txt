@@ -154,7 +154,7 @@ Your browser has to reach playground.wordpress.net. A firewall, or a browser set
 
 = Does it work on hosts with a read-only file system? =
 
-The bundle is built in a temp folder, the system one by default. If your host does not allow that, Tools > Site Health says so, and the `update_rehearsal_work_dir` filter points it elsewhere. The server also needs the PHP zip extension.
+The bundle is built in an update-rehearsal folder inside your uploads folder, each copy in a random name, removed within the hour. On a server that ignores .htaccess, Tools > Site Health asks you to block it. If your host does not allow that, Tools > Site Health says so, and the `update_rehearsal_work_dir` filter points it elsewhere. The server also needs the PHP zip extension.
 
 == Screenshots ==
 
