@@ -121,6 +121,33 @@ final class CodeTest extends PluginTestCase {
 		$this->assertContains( 'wp-content/plugins/shop-kit/shop-kit-2.0.zip', $files );
 	}
 
+	public function test_logs_secrets_and_backups_stay_out_by_default(): void {
+		$base = WP_CONTENT_DIR . '/plugins/shop-kit/';
+		foreach ( array( 'error_log', 'debug.log', '.env', '.env.local', 'dump.sql', 'old.bak', 'cache.sqlite', 'wp-config-sample.php', '.htpasswd', 'src/error_log' ) as $file ) {
+			file_put_contents( $base . $file, 'secret' );
+		}
+
+		$files = array_column( Code::walk( WP_CONTENT_DIR . '/plugins/shop-kit', 'wp-content/plugins/shop-kit', \AryanX\Axle\UpdateRehearsal\Limits::skipped_paths() ), 1 );
+		$this->assertContains( 'wp-content/plugins/shop-kit/shop-kit.php', $files );
+		foreach ( array( 'error_log', 'debug.log', '.env', '.env.local', 'dump.sql', 'old.bak', 'cache.sqlite', 'wp-config-sample.php', '.htpasswd', 'src/error_log' ) as $file ) {
+			$this->assertNotContains( 'wp-content/plugins/shop-kit/' . $file, $files );
+		}
+	}
+
+	public function test_a_link_to_a_file_outside_the_folder_is_not_read(): void {
+		$outside = WP_CONTENT_DIR . '/outside.txt';
+		file_put_contents( $outside, 'private' );
+		$base = WP_CONTENT_DIR . '/plugins/shop-kit/';
+		file_put_contents( $base . 'inside.txt', 'ok' );
+		if ( ! @symlink( $outside, $base . 'leak.txt' ) || ! @symlink( $base . 'inside.txt', $base . 'alias.txt' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Symlinks are not available everywhere.
+			$this->markTestSkipped( 'Symbolic links are not available.' );
+		}
+
+		$files = array_column( Code::walk( WP_CONTENT_DIR . '/plugins/shop-kit', 'wp-content/plugins/shop-kit', array() ), 1 );
+		$this->assertNotContains( 'wp-content/plugins/shop-kit/leak.txt', $files );
+		$this->assertContains( 'wp-content/plugins/shop-kit/alias.txt', $files );
+	}
+
 	public function test_skip_patterns_match_names_anywhere_and_slashed_paths_from_the_top(): void {
 		$this->assertTrue( Code::skipped( 'a/b/node_modules', 'node_modules', array( 'node_modules' ) ) );
 		$this->assertTrue( Code::skipped( 'dist/shop-kit.zip', 'shop-kit.zip', array( '*.zip' ) ) );
