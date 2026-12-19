@@ -270,6 +270,7 @@ final class Page implements Service {
 			'canInstall'     => current_user_can( 'install_plugins' ),
 			'uploadMaxBytes' => Limits::upload_max_bytes(),
 			'assetLimit'     => Limits::asset_limit(),
+			'bisectRuns'     => Limits::bisect_runs(),
 			'preselect'      => $this->preselect(),
 			'testUrls'       => $this->pages(),
 			'checks'         => Checks::offer(),
@@ -659,7 +660,7 @@ final class Page implements Service {
 				<table class="widefat striped urh-updates">
 					<thead>
 						<tr>
-							<td class="check-column"><span class="screen-reader-text"><?php esc_html_e( 'Select', 'update-rehearsal' ); ?></span></td>
+							<td class="check-column"><input type="checkbox" id="urh-select-all" aria-label="<?php esc_attr_e( 'Select all updates', 'update-rehearsal' ); ?>"></td>
 							<th scope="col"><?php esc_html_e( 'Update', 'update-rehearsal' ); ?></th>
 							<th scope="col"><?php esc_html_e( 'Version', 'update-rehearsal' ); ?></th>
 							<th scope="col"><?php esc_html_e( 'Last rehearsal', 'update-rehearsal' ); ?></th>
