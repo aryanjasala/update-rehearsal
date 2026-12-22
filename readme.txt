@@ -61,9 +61,9 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 = What goes into the copy =
 
 * The database, table by table. Transients, login sessions and this plugin's own data stay out. Big tables of other plugins (over 10 MB) and tables that hold sessions or logs go in without their rows, and you can include any of them on the Settings tab.
-* Personal data and secrets are replaced by default (the "Replace user email addresses and password hashes" setting, or the `update_rehearsal_scrub_users` filter, turns all of this off). **Replaced**: user email addresses (with `user-<id>@example.invalid`), password hashes and activation keys, comment author email addresses, IP addresses and browser strings, WooCommerce billing and shipping emails and phone numbers (user profiles, orders in the posts tables and in the HPOS tables, customer lookup), the customer IP address and the address search index of orders, the site admin email, and option values that look like secrets: names containing secret, password, token, api key, private key or credential, a few well-known key formats, and keys like those inside arrays (a payment gateway's settings, for example). **Left out of the copy entirely**: application passwords and login sessions. **Kept as they are**: names, postal addresses, order totals, post content, comment text, ordinary options, and the tables of other plugins, such as form entries or a CRM. Leave a table out on the Settings tab, or add your own rules with the `update_rehearsal_scrub_row`, `update_rehearsal_secret_option_patterns` and `update_rehearsal_personal_meta_keys` filters. The same rules run for the copy in the browser and for `wp update-rehearsal bundle`. The rehearsal logs in with a user of its own.
+* Personal data and secrets are replaced by default (the "Replace user email addresses and password hashes" setting, or the `update_rehearsal_scrub_users` filter, turns all of this off). **Replaced**: user email addresses (with `user-<id>@example.invalid`), password hashes and activation keys, comment author email addresses, IP addresses and browser strings, WooCommerce billing and shipping emails and phone numbers (user profiles, orders in the posts tables and in the HPOS tables, customer lookup), the customer IP address and the address search index of orders, the site admin email, and option values that look like secrets: names containing secret, password, token, api key, private key, credential, license, licence, salt, dsn or webhook, post and user meta under such names, a few well-known key formats, and keys like those inside arrays (a payment gateway's settings, for example). **Left out of the copy entirely**: application passwords and login sessions. **Copied as structure only**: the entry tables of Gravity Forms, WPForms, Formidable, Fluent Forms and Elementor forms, so a visitor's message is not in the copy (tick one on the Settings tab to copy it in full). **Kept as they are**: names (user logins, display names, first and last names, WooCommerce billing and shipping names), postal addresses, order totals, post content, comment text, ordinary options, and the tables of other plugins, such as a CRM. Leave a table out on the Settings tab, or add your own rules with the `update_rehearsal_scrub_row`, `update_rehearsal_secret_option_patterns` and `update_rehearsal_personal_meta_keys` filters. The same rules run for the copy in the browser and for `wp update-rehearsal bundle`. The rehearsal logs in with a user of its own.
 * The active theme and its parent, the active plugins (inactive ones too if you turn that on), must-use plugins and drop-ins. object-cache.php, advanced-cache.php and db.php stay out, because they would break the copy.
-* Development leftovers stay out: .git, node_modules, .github, top-level tests folders, zip files, and Composer packages a plugin installed for development only.
+* Development leftovers, logs, secrets and backups stay out: .git, node_modules, .github, top-level tests folders, zip files, error_log and .log files, .env files, .sql and .bak files, and Composer packages a plugin installed for development only.
 * Uploads are not copied. The copy loads images from the live site.
 
 The copy sends no email, runs no scheduled tasks and makes no outgoing requests.
@@ -128,9 +128,13 @@ Yes. Choose "Deactivate and delete" and the copy deactivates the plugin and dele
 
 Yes: tick "Select all" in the update table. If the set turns red and holds two or more plugin or theme updates, the rehearsal tries parts of the set on fresh copies to name the update that breaks it, and marks the rest as safe when they pass together. The search starts at most 8 extra copies (`update_rehearsal_bisect_runs` changes that, 0 turns it off).
 
+= Does it rehearse by itself when an update appears? =
+
+No. The copy runs in your browser, so a person has to start it. What the plugin does without you: it notes when each update first showed up, lists the ones nobody rehearsed on the Update Rehearsal screen, and Tools > Site Health warns when one has waited more than 3 days (change it with the `update_rehearsal_warn_after_days` filter). A result is kept per update version, so a rehearsal by one admin counts for everyone. `wp update-rehearsal updates` shows the same list.
+
 = Is the copy exactly my site? =
 
-Close, not exact. Playground runs WordPress on SQLite instead of MySQL, with the latest release of your WordPress branch (6.6.5 for a site on 6.6.2, for example), and without your wp-config.php constants, your server setup or your uploads. If a table does not load into SQLite, the report lists it. Because the before and after copies share all of that, the comparison between them is still fair.
+Close, not exact. Playground runs WordPress on SQLite instead of MySQL, with the latest release of your WordPress branch (6.6.5 for a site on 6.6.2, for example), and without your wp-config.php constants, your server setup or your uploads. If a table does not load into SQLite, the report lists it. Every report also has a Not covered panel: outgoing requests, email, scheduled tasks, drop-ins left out and tables copied without rows, so a green is read for what the copy could run. Because the before and after copies share all of that, the comparison between them is still fair.
 
 = Can it rehearse a PHP upgrade? =
 
@@ -158,7 +162,7 @@ Your browser has to reach playground.wordpress.net. A firewall, or a browser set
 
 = Does it work on hosts with a read-only file system? =
 
-The bundle is built in a temp folder, the system one by default. If your host does not allow that, Tools > Site Health says so, and the `update_rehearsal_work_dir` filter points it elsewhere. The server also needs the PHP zip extension.
+The bundle is built in an update-rehearsal folder inside your uploads folder, each copy in a random name, removed within the hour. On a server that ignores .htaccess, Tools > Site Health asks you to block it. If your host does not allow that, Tools > Site Health says so, and the `update_rehearsal_work_dir` filter points it elsewhere. The server also needs the PHP zip extension.
 
 == Screenshots ==
 

@@ -51,6 +51,40 @@ final class Files {
 	}
 
 	/**
+	 * Takes a lock, or says it is taken. A lock older than the allowed age is a leftover and is taken over.
+	 *
+	 * @param string $path Lock folder. Creating a folder is atomic, so two requests cannot both win.
+	 * @param int    $ttl  Seconds after which a lock counts as abandoned.
+	 * @return bool True when this request now holds the lock.
+	 */
+	public static function lock( string $path, int $ttl ): bool {
+		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPressVIPMinimum.Functions.RestrictedFunctions.directory_mkdir -- Atomic by design: fails when the folder exists.
+			if ( @mkdir( $path ) ) {
+				return true;
+			}
+			if ( ! is_dir( $path ) || time() - (int) filemtime( $path ) <= $ttl ) {
+				return false;
+			}
+			self::unlock( $path );
+		}
+
+		return false;
+	}
+
+	/**
+	 * Releases a lock.
+	 *
+	 * @param string $path Lock folder.
+	 */
+	public static function unlock( string $path ): void {
+		if ( is_dir( $path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir, WordPressVIPMinimum.Functions.RestrictedFunctions.directory_rmdir -- Removing the plugin's own lock folder.
+			rmdir( $path );
+		}
+	}
+
+	/**
 	 * Removes a file or a folder with everything in it.
 	 *
 	 * @param string $path File or folder.

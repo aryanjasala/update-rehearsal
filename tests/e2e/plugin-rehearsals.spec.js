@@ -165,7 +165,7 @@ test.describe( 'Update Rehearsal: add and remove a plugin', () => {
 
 		await card.getByRole( 'link', { name: 'Dismiss this card' } ).click();
 		await expect( page.locator( '.urh-get-started' ) ).toHaveCount( 0 );
-		await expect( page.locator( '.notice-info' ) ).toContainText( 'The Get started card is gone' );
+		await expect( page.locator( '.notice-info:not(.urh-waiting)' ) ).toContainText( 'The Get started card is gone' );
 		expect( wp( 'user', 'meta', 'get', '1', 'update_rehearsal_steps_dismissed' ) ).toBe( '1' );
 		await page.goto( PAGE );
 		await expect( page.locator( '.urh-get-started' ) ).toHaveCount( 0 );

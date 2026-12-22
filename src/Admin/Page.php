@@ -1087,6 +1087,9 @@ final class Page implements Service {
 		}
 		?>
 		<h2 class="urh-report-title"><?php echo esc_html( $item['title'] ); ?></h2>
+		<?php if ( isset( $item['report']['verified'] ) && ! $item['report']['verified'] && 'failed' !== ( $item['report']['status'] ?? '' ) ) : ?>
+			<div class="notice notice-warning inline"><p><?php esc_html_e( 'This report does not match a bundle this site built for the person who sent it, so it is not shown next to the update.', 'update-rehearsal' ); ?></p></div>
+		<?php endif; ?>
 		<div id="urh-report" class="urh-report" data-rehearsal="<?php echo esc_attr( (string) $item['id'] ); ?>">
 			<p class="urh-verdict-line"><span class="axle-badge axle-badge--<?php echo esc_attr( self::verdict_tone( '' !== $item['verdict'] ? $item['verdict'] : 'failed' ) ); ?> urh-badge urh-<?php echo esc_attr( '' !== $item['verdict'] ? $item['verdict'] : 'failed' ); ?>"><?php echo esc_html( Report::verdict_name( 'failed' === $item['verdict'] ? '' : $item['verdict'] ) ); ?></span></p>
 		</div>

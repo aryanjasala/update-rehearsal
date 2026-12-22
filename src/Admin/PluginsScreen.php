@@ -160,8 +160,11 @@ final class PluginsScreen implements Service {
 				esc_attr( $icons[ $latest['verdict'] ] ?? 'marker' ),
 				esc_url( Page::url( array( 'rehearsal' => $latest['id'] ) ) ),
 				wp_kses(
-					/* translators: 1: time such as "2 hours ago", 2: green, amber or red. */
-					sprintf( __( 'Rehearsed %1$s: %2$s.', 'update-rehearsal' ), AxleUi::relative_time( (int) $latest['time'] ), esc_html( Report::verdict_label( $latest['verdict'] ) ) ),
+					'' !== $latest['user']
+						/* translators: 1: time such as "2 hours ago", 2: green, amber or red, 3: who ran it. */
+						? sprintf( __( 'Rehearsed %1$s by %3$s: %2$s.', 'update-rehearsal' ), AxleUi::relative_time( (int) $latest['time'] ), esc_html( Report::verdict_label( $latest['verdict'] ) ), esc_html( $latest['user'] ) )
+						/* translators: 1: time such as "2 hours ago", 2: green, amber or red. */
+						: sprintf( __( 'Rehearsed %1$s: %2$s.', 'update-rehearsal' ), AxleUi::relative_time( (int) $latest['time'] ), esc_html( Report::verdict_label( $latest['verdict'] ) ) ),
 					array(
 						'time' => array(
 							'class'    => true,

@@ -60,6 +60,10 @@ add_filter( 'update_rehearsal_bundle_max_bytes', function ( $bytes ) {
 	$cap = (int) get_option( 'urh_e2e_cap' );
 	return $cap ? $cap : $bytes;
 } );
+// Reports in these tests come from no built bundle, so proof is off unless a test turns it on.
+add_filter( 'update_rehearsal_require_bundle_proof', function ( $required ) {
+	return get_option( 'urh_e2e_proof' ) ? $required : false;
+} );
 // Lets a test see the screens right to left without a language pack.
 add_action( 'init', function () {
 	if ( get_option( 'urh_e2e_rtl' ) && isset( $GLOBALS['wp_locale'] ) ) {
