@@ -466,11 +466,7 @@ class Builder {
 			$job['tables'][ $index ]['started'] = true;
 			$sql                                = $this->database->create_statements( $table['name'] );
 			if ( 'full' === $table['mode'] ) {
-				$key                               = $this->database->primary_key( $table['name'] );
-				$job['tables'][ $index ]['cursor'] = '' !== $key ? array(
-					'key'   => $key,
-					'after' => PHP_INT_MIN,
-				) : array( 'offset' => 0 );
+				$job['tables'][ $index ]['cursor'] = $this->database->start_cursor( $table['name'] );
 			} else {
 				++$job['table'];
 			}
