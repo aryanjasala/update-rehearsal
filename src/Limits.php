@@ -26,10 +26,10 @@ final class Limits {
 	public const DROPINS_TO_SKIP = array( 'object-cache.php', 'advanced-cache.php', 'db.php' );
 
 	/**
-	 * Development leftovers never copied. A name matches a file or folder anywhere;
+	 * Development leftovers, logs, secrets and backups never copied. A name matches a file or folder anywhere;
 	 * a leading slash matches from the top of the plugin or theme folder only.
 	 */
-	public const SKIPPED_PATHS = array( '.git', '.svn', '.hg', '.github', '.wordpress-org', 'node_modules', '.DS_Store', '*.zip', '/tests', '/test' );
+	public const SKIPPED_PATHS = array( '.git', '.svn', '.hg', '.github', '.wordpress-org', 'node_modules', '.DS_Store', '*.zip', '/tests', '/test', 'error_log', '*.log', '.env*', '*.sql', '*.bak', '*.sqlite', 'wp-config*.php', '.htpasswd' );
 
 	/**
 	 * How much of each kind of file is left once zipped, by extension. Text
@@ -212,7 +212,7 @@ final class Limits {
 		 * appears; with a leading slash, such as /tests, it matches from the top
 		 * of the plugin or theme folder only.
 		 *
-		 * @param string[] $patterns Default .git, .svn, .hg, .github, .wordpress-org, node_modules, .DS_Store, *.zip, /tests and /test.
+		 * @param string[] $patterns Default .git, .svn, .hg, .github, .wordpress-org, node_modules, .DS_Store, *.zip, /tests, /test, error_log, *.log, .env*, *.sql, *.bak, *.sqlite, wp-config*.php and .htpasswd.
 		 */
 		$names = (array) apply_filters( 'update_rehearsal_skipped_paths', self::SKIPPED_PATHS );
 

@@ -82,12 +82,27 @@ final class ScrubTest extends PluginTestCase {
 			'mailer_smtp_password'          => 'hunter2',
 			'my_plugin_api_key'             => 'abcdef',
 			'github_access_token'           => 'ghp_x',
+			'acme_pro_license_key'          => 'ABCD-1234',
+			'acme_licence'                  => 'ABCD-1234',
+			'mailer_webhook_url'            => 'https://hooks.example/abc',
+			'sentry_dsn'                    => 'https://k@o.ingest.sentry.io/1',
+			'my_plugin_auth_key'            => 'k',
+			'my_plugin_salt'                => 's',
 		);
 		foreach ( $cases as $name => $value ) {
 			$this->assertSame( '', $db->scrub( 'wp_options', array( 'option_name' => $name, 'option_value' => $value ) )['option_value'], $name );
 		}
 		$this->assertSame( 'Kitchen', $db->scrub( 'wp_options', array( 'option_name' => 'blogname', 'option_value' => 'Kitchen' ) )['option_value'] );
 		$this->assertSame( 'yes', $db->scrub( 'wp_options', array( 'option_name' => 'woocommerce_registration_generate_password', 'option_value' => 'yes' ) )['option_value'], 'a plain flag is not a secret' );
+	}
+
+	public function test_license_keys_in_post_and_user_meta_are_emptied_and_names_stay(): void {
+		$db = $this->database();
+
+		$this->assertSame( '', $db->scrub( 'wp_postmeta', array( 'meta_key' => '_acme_license_key', 'meta_value' => 'ABCD-1234' ) )['meta_value'] );
+		$this->assertSame( '', $db->scrub( 'wp_usermeta', array( 'meta_key' => 'service_api_token', 'meta_value' => 'abc' ) )['meta_value'] );
+		$this->assertSame( 'Maria', $db->scrub( 'wp_usermeta', array( 'meta_key' => 'first_name', 'meta_value' => 'Maria' ) )['meta_value'] );
+		$this->assertSame( '1', $db->scrub( 'wp_postmeta', array( 'meta_key' => '_license_token_enabled', 'meta_value' => '1' ) )['meta_value'], 'a flag is not a secret' );
 	}
 
 	public function test_secret_looking_values_and_keys_inside_arrays(): void {

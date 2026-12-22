@@ -287,6 +287,7 @@ final class ServicesTest extends PluginTestCase {
 				'verdict' => 'green',
 				'time'    => time() - 7200,
 				'to'      => '2.1',
+				'user'    => 'maria',
 			)
 		);
 		$rehearsals->shouldReceive( 'latest' )->with( 'plugin:other/other.php', '1.1' )->andReturn( null );
@@ -302,7 +303,7 @@ final class ServicesTest extends PluginTestCase {
 		);
 		$html = ob_get_clean();
 		$this->assertStringContainsString( 'Rehearsed <time', $html );
-		$this->assertStringContainsString( '2 hours ago</time>: green.', $html );
+		$this->assertStringContainsString( '2 hours ago</time> by maria: green.', $html );
 		$this->assertStringContainsString( 'rehearsal=7', $html );
 		$this->assertStringContainsString( 'urh-green', $html );
 

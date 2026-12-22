@@ -84,6 +84,7 @@ final class Report {
 		'finished' => 'text',
 		'duration' => 'int',
 		'bundle'   => array(
+			'id'            => 'key',
 			'bytes'         => 'int',
 			'tables_failed' => array(
 				'list' => array(
