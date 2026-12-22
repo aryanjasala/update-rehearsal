@@ -116,6 +116,34 @@ final class DatabaseTest extends PluginTestCase {
 		$this->assertArrayNotHasKey( 'wp_big_cache', $this->database()->excluded_tables( $tables ) );
 	}
 
+	public function test_form_entry_tables_are_copied_as_structure_only(): void {
+		$row    = array(
+			'rows'  => 1,
+			'bytes' => 10,
+			'core'  => false,
+		);
+		$tables = array(
+			'wp_gf_entry'          => $row,
+			'wp_gf_entry_meta'     => $row,
+			'wp_gf_form'           => $row,
+			'wp_wpforms_entries'   => $row,
+			'wp_fluentform_submissions' => $row,
+			'wp_shop_entries'      => $row,
+		);
+
+		$this->assertSame(
+			array(
+				'wp_gf_entry'               => 'pattern',
+				'wp_gf_entry_meta'          => 'pattern',
+				'wp_wpforms_entries'        => 'pattern',
+				'wp_fluentform_submissions' => 'pattern',
+			),
+			$this->database()->excluded_tables( $tables )
+		);
+		$this->options[ Settings::OPTION ] = array( 'include_tables' => array( 'wp_gf_entry' ) );
+		$this->assertArrayNotHasKey( 'wp_gf_entry', $this->database()->excluded_tables( $tables ), 'a table ticked to copy in full still goes in full' );
+	}
+
 	public function test_excluded_tables_filter_can_add_and_remove_but_not_touch_core_tables(): void {
 		$tables = array(
 			'wp_posts'       => array(
