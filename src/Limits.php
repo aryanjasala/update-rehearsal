@@ -314,6 +314,24 @@ final class Limits {
 	}
 
 	/**
+	 * Post types whose posts and meta stay out of the copy, because each post is a person's message.
+	 *
+	 * @return string[]
+	 */
+	public static function excluded_post_types(): array {
+		/**
+		 * Filters the post types left out of the copy, with their meta. The defaults are
+		 * the messages Flamingo stores for Contact Form 7, one post per message or contact.
+		 * Return an empty array to copy them.
+		 *
+		 * @param string[] $types Default flamingo_inbound, flamingo_outbound and flamingo_contact.
+		 */
+		$types = (array) apply_filters( 'update_rehearsal_excluded_post_types', array( 'flamingo_inbound', 'flamingo_outbound', 'flamingo_contact' ) );
+
+		return array_values( array_unique( array_filter( array_map( 'strval', array_filter( $types, 'is_scalar' ) ) ) ) );
+	}
+
+	/**
 	 * PHP error messages that never count against an update.
 	 *
 	 * @return string[]
