@@ -234,6 +234,17 @@ class Builder {
 			return $this->progress( $job );
 		}
 
+		// A second request for the same bundle, from a double click, another tab or a retry, waits for the first one.
+		$lock = $this->dir( $id ) . 'step.lock';
+		if ( ! Files::lock( $lock, Limits::step_seconds() + 60 ) ) {
+			return $this->progress( $job );
+		}
+		$job = $this->load( $id );
+		if ( ! $job ) {
+			Files::unlock( $lock );
+			return new \WP_Error( 'update_rehearsal_no_bundle', __( 'That bundle does not exist any more. Start the rehearsal again.', 'update-rehearsal' ), array( 'status' => 404 ) );
+		}
+
 		$deadline = microtime( true ) + Limits::step_seconds();
 		try {
 			if ( in_array( $job['phase'], array( 'database', 'code' ), true ) ) {
@@ -249,6 +260,7 @@ class Builder {
 			$job['error'] = $e->getMessage();
 		}
 		$this->save( $job );
+		Files::unlock( $lock );
 
 		if ( 'failed' === $job['phase'] && 'browser' === $job['context'] ) {
 			/** This action is documented in src/Rehearsals.php */

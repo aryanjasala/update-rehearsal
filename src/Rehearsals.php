@@ -344,6 +344,8 @@ class Rehearsals implements Service {
 			$keys[ 'php:' . $report['php']['to'] ] = $report['php']['to'];
 		}
 		foreach ( $keys as $key => $to ) {
+			// Drop the old entry first: assigning an existing key keeps its place, and the trim below cuts from the front.
+			unset( $latest[ $key ] );
 			$latest[ $key ] = array(
 				'id'      => $id,
 				'verdict' => $report['verdict'],
