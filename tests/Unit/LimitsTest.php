@@ -9,6 +9,7 @@ namespace AryanX\Axle\UpdateRehearsal\Tests\Unit;
 
 use AryanX\Axle\UpdateRehearsal\Limits;
 use Brain\Monkey\Filters;
+use Brain\Monkey\Functions;
 
 /**
  * Every hard-coded default runs through its filter, and bad values fall back.
@@ -105,11 +106,28 @@ final class LimitsTest extends PluginTestCase {
 		}
 	}
 
-	public function test_work_dir_is_in_the_temp_folder_and_falls_back(): void {
-		$this->assertSame( $this->tmp . '/update-rehearsal/', Limits::work_dir() );
+	public function test_work_dir_is_in_the_uploads_folder_and_falls_back(): void {
+		$this->assertSame( $this->tmp . '/uploads/update-rehearsal/', Limits::work_dir() );
 
 		Filters\expectApplied( 'update_rehearsal_work_dir' )->twice()->andReturn( '/srv/rehearsals', '' );
 		$this->assertSame( '/srv/rehearsals/', Limits::work_dir() );
+		$this->assertSame( $this->tmp . '/uploads/update-rehearsal/', Limits::work_dir() );
+	}
+
+	public function test_work_dir_uses_the_temp_folder_when_uploads_is_not_usable(): void {
+		Functions\when( 'wp_upload_dir' )->justReturn( array( 'error' => 'No.' ) );
+
 		$this->assertSame( $this->tmp . '/update-rehearsal/', Limits::work_dir() );
+	}
+
+	public function test_a_work_folder_inside_the_web_root_other_than_uploads_is_refused(): void {
+		Functions\when( 'wp_upload_dir' )->justReturn( array( 'basedir' => WP_CONTENT_DIR . '/uploads' ) );
+		Filters\expectApplied( 'update_rehearsal_work_dir' )->times( 3 )->andReturn( WP_CONTENT_DIR . '/rehearsals', WP_CONTENT_DIR . '/uploads/custom', ABSPATH . 'tmp' );
+
+		$this->assertSame( WP_CONTENT_DIR . '/uploads/update-rehearsal/', Limits::work_dir(), 'wp-content outside uploads' );
+		$this->assertSame( WP_CONTENT_DIR . '/uploads/custom/', Limits::work_dir(), 'inside uploads is allowed' );
+		$this->assertSame( WP_CONTENT_DIR . '/uploads/update-rehearsal/', Limits::work_dir(), 'the WordPress folder' );
+		$this->assertTrue( Limits::work_dir_on_the_web( WP_CONTENT_DIR . '/uploads/x/' ) );
+		$this->assertFalse( Limits::work_dir_on_the_web( '/srv/rehearsals/' ) );
 	}
 }

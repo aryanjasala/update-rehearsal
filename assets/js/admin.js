@@ -932,7 +932,7 @@
 			bundleId = '';
 			const manifest = JSON.parse( new TextDecoder().decode( files.get( 'manifest.json' ) ) );
 			context.manifest = manifest;
-			report.bundle = { bytes: bundle.files.reduce( ( sum, file ) => sum + file.bytes, 0 ), tables_failed: [] };
+			report.bundle = { id: bundle.id, bytes: bundle.files.reduce( ( sum, file ) => sum + file.bytes, 0 ), tables_failed: [] };
 			report.not_covered = Array.isArray( manifest.not_covered ) ? manifest.not_covered : [];
 			ui.set( 'download', 'done' );
 			finishStep( 'download' );

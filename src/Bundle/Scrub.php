@@ -29,7 +29,7 @@ class Scrub {
 	 * @return string[]
 	 */
 	public static function secret_option_patterns(): array {
-		$patterns = array( '%secret%', '%password%', '%passwd%', '%api\_key%', '%apikey%', '%api-key%', '%token%', '%private\_key%', '%credential%', '%\_pass' );
+		$patterns = array( '%secret%', '%password%', '%passwd%', '%api\_key%', '%apikey%', '%api-key%', '%token%', '%private\_key%', '%credential%', '%\_pass', '%license%', '%licence%', '%salt%', '%dsn%', '%webhook%', '%auth\_key%', '%auth\_code%' );
 
 		/**
 		 * Filters the option names whose values are replaced in the copy.
@@ -185,6 +185,12 @@ class Scrub {
 		if ( '' === $key || '' === (string) ( $row['meta_value'] ?? '' ) ) {
 			return $row;
 		}
+		foreach ( self::secret_option_patterns() as $pattern ) {
+			if ( Database::like( $pattern, $key ) && ! self::is_flag( (string) $row['meta_value'] ) ) {
+				$row['meta_value'] = ''; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- A column of the row being copied, not a query.
+				return $row;
+			}
+		}
 		foreach ( self::personal_meta_keys() as $pattern ) {
 			if ( Database::like( $pattern, $key ) ) {
 				$row['meta_value'] = false !== stripos( $key, 'email' ) ? 'redacted@' . self::DOMAIN : ( false !== stripos( $key, 'phone' ) ? '0000000000' : '' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- A column of the row being copied, not a query.
@@ -282,7 +288,7 @@ class Scrub {
 		foreach ( $data as $key => $item ) {
 			if ( is_array( $item ) ) {
 				$data[ $key ] = self::walk( $item, $changed );
-			} elseif ( is_string( $item ) && '' !== $item && is_string( $key ) && preg_match( '/(secret|passw|api[_-]?key|token|private[_-]?key|credential|webhook|^pass$|_pass$)/i', $key ) && ! self::is_flag( $item ) ) {
+			} elseif ( is_string( $item ) && '' !== $item && is_string( $key ) && preg_match( '/(secret|passw|api[_-]?key|token|private[_-]?key|credential|webhook|licen[cs]e|salt|dsn|auth[_-]?(?:key|code)|^pass$|_pass$)/i', $key ) && ! self::is_flag( $item ) ) {
 				$data[ $key ] = '';
 				$changed      = true;
 			}

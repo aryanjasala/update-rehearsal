@@ -307,13 +307,30 @@ class Code implements Service {
 			)
 		);
 		foreach ( $iterator as $file ) {
-			if ( $file instanceof \SplFileInfo && $file->isFile() && ( ! $readable || $file->isReadable() ) ) {
+			if ( $file instanceof \SplFileInfo && $file->isFile() && ( ! $readable || $file->isReadable() ) && ! self::links_outside( $file, $dir ) ) {
 				$path    = wp_normalize_path( $file->getPathname() );
 				$files[] = array( $path, $zip . substr( $path, strlen( $dir ) ), (int) $file->getSize() );
 			}
 		}
 
 		return $files;
+	}
+
+	/**
+	 * Whether a symbolic link leads out of the folder being copied, so it would read a file from elsewhere.
+	 *
+	 * @param \SplFileInfo $file File.
+	 * @param string       $dir  Normalised folder being copied.
+	 * @return bool
+	 */
+	private static function links_outside( \SplFileInfo $file, string $dir ): bool {
+		if ( ! $file->isLink() ) {
+			return false;
+		}
+		$target = realpath( $file->getPathname() );
+		$root   = realpath( $dir );
+
+		return false === $target || false === $root || 0 !== strpos( wp_normalize_path( $target ), trailingslashit( wp_normalize_path( $root ) ) );
 	}
 
 	/**
