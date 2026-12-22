@@ -244,12 +244,35 @@ final class DatabaseTest extends PluginTestCase {
 		$this->assertNull( $last['cursor'] );
 	}
 
-	public function test_export_rows_pages_by_offset_without_a_key(): void {
-		$this->wpdb->on( '/FROM `wp_term_relationships`/', array( array( 'object_id' => '1', 'term_taxonomy_id' => '2' ) ) );
+	public function test_export_rows_pages_by_offset_in_a_fixed_order_without_a_key(): void {
+		$this->wpdb->on( '/SHOW COLUMNS FROM `wp_log`/', array( array( 'Field' => 'a' ), array( 'Field' => 'b' ) ) );
+		$this->wpdb->on( '/FROM `wp_log`/', array( array( 'a' => '1', 'b' => '2' ) ) );
 
-		$chunk = $this->database()->export_rows( 'wp_term_relationships', array( 'offset' => 40 ), 1 );
+		$chunk = $this->database()->export_rows( 'wp_log', array( 'offset' => 40 ), 1 );
 		$this->assertSame( array( 'offset' => 41 ), $chunk['cursor'] );
-		$this->assertStringContainsString( 'LIMIT 40, 1', end( $this->wpdb->queries ) );
+		$this->assertSame( 'SELECT * FROM `wp_log` ORDER BY `a`,`b` LIMIT 40, 1', end( $this->wpdb->queries ) );
+	}
+
+	public function test_export_rows_pages_a_composite_key_in_order_after_the_last_key(): void {
+		$this->wpdb->on( '/FROM `wp_term_relationships`/', array( array( 'object_id' => '1', 'term_taxonomy_id' => '2' ), array( 'object_id' => '1', 'term_taxonomy_id' => '5' ) ) );
+
+		$chunk = $this->database()->export_rows( 'wp_term_relationships', array( 'keys' => array( 'object_id', 'term_taxonomy_id' ) ), 2 );
+		$this->assertSame( 'SELECT * FROM `wp_term_relationships` ORDER BY `object_id`,`term_taxonomy_id` LIMIT 2', end( $this->wpdb->queries ) );
+		$this->assertSame( array( 'keys' => array( 'object_id', 'term_taxonomy_id' ), 'after' => array( '1', '5' ) ), $chunk['cursor'] );
+
+		$this->database()->export_rows( 'wp_term_relationships', $chunk['cursor'], 2 );
+		$this->assertSame( "SELECT * FROM `wp_term_relationships` WHERE (`object_id`,`term_taxonomy_id`) > ('1','5') ORDER BY `object_id`,`term_taxonomy_id` LIMIT 2", end( $this->wpdb->queries ) );
+	}
+
+	public function test_start_cursor_picks_the_stable_way_to_page_each_table(): void {
+		$this->wpdb->on( '/SHOW KEYS FROM `wp_posts`/', array( array( 'Column_name' => 'ID' ) ) );
+		$this->wpdb->on( '/SHOW COLUMNS FROM `wp_posts`/', array( 'Type' => 'bigint(20)' ) );
+		$this->wpdb->on( '/SHOW KEYS FROM `wp_term_relationships`/', array( array( 'Column_name' => 'object_id' ), array( 'Column_name' => 'term_taxonomy_id' ) ) );
+
+		$database = $this->database();
+		$this->assertSame( array( 'key' => 'ID', 'after' => PHP_INT_MIN ), $database->start_cursor( 'wp_posts' ) );
+		$this->assertSame( array( 'keys' => array( 'object_id', 'term_taxonomy_id' ) ), $database->start_cursor( 'wp_term_relationships' ) );
+		$this->assertSame( array( 'offset' => 0 ), $database->start_cursor( 'wp_log' ) );
 	}
 
 	public function test_keep_leaves_out_transients_sessions_and_the_plugins_own_data(): void {

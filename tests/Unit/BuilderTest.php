@@ -97,7 +97,12 @@ final class BuilderTest extends PluginTestCase {
 				return "-- table: $table\nCREATE TABLE `$table` (id int);\n";
 			}
 		)->byDefault();
-		$this->database->shouldReceive( 'primary_key' )->andReturn( 'option_id' )->byDefault();
+		$this->database->shouldReceive( 'start_cursor' )->andReturn(
+			array(
+				'key'   => 'option_id',
+				'after' => PHP_INT_MIN,
+			)
+		)->byDefault();
 		$this->database->shouldReceive( 'export_rows' )->andReturn(
 			array(
 				'sql'    => "INSERT INTO `wp_options` VALUES ('1');\n",
