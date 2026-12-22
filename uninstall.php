@@ -30,6 +30,7 @@ function update_rehearsal_uninstall_site(): void {
 	delete_option( 'update_rehearsal_latest' );
 	delete_option( 'update_rehearsal_seen' );
 	delete_transient( 'update_rehearsal_scan' );
+	delete_option( 'update_rehearsal_bundle_ledger' );
 	delete_metadata( 'user', 0, 'update_rehearsal_steps_dismissed', '', true );
 	wp_unschedule_hook( 'update_rehearsal_cleanup' );
 }
@@ -65,7 +66,16 @@ if ( is_multisite() ) {
 }
 
 // The work folder, wherever the update_rehearsal_work_dir filter pointed it.
-$update_rehearsal_dir = apply_filters( 'update_rehearsal_work_dir', get_temp_dir() . 'update-rehearsal/' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The plugin's own documented filter.
-if ( is_string( $update_rehearsal_dir ) && '' !== $update_rehearsal_dir && false !== strpos( $update_rehearsal_dir, 'update-rehearsal' ) ) {
-	update_rehearsal_uninstall_remove( untrailingslashit( $update_rehearsal_dir ) );
+$update_rehearsal_uploads = wp_upload_dir( null, false );
+$update_rehearsal_base    = ! empty( $update_rehearsal_uploads['basedir'] ) ? $update_rehearsal_uploads['basedir'] : get_temp_dir();
+$update_rehearsal_default = trailingslashit( $update_rehearsal_base ) . 'update-rehearsal/';
+$update_rehearsal_dirs    = array(
+	apply_filters( 'update_rehearsal_work_dir', $update_rehearsal_default ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The plugin's own documented filter.
+	$update_rehearsal_default,
+	get_temp_dir() . 'update-rehearsal/', // Where versions before 1.2 built bundles.
+);
+foreach ( array_unique( $update_rehearsal_dirs ) as $update_rehearsal_dir ) {
+	if ( is_string( $update_rehearsal_dir ) && '' !== $update_rehearsal_dir && false !== strpos( $update_rehearsal_dir, 'update-rehearsal' ) ) {
+		update_rehearsal_uninstall_remove( untrailingslashit( $update_rehearsal_dir ) );
+	}
 }

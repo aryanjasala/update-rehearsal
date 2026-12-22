@@ -26,10 +26,10 @@ final class Limits {
 	public const DROPINS_TO_SKIP = array( 'object-cache.php', 'advanced-cache.php', 'db.php' );
 
 	/**
-	 * Development leftovers never copied. A name matches a file or folder anywhere;
+	 * Development leftovers, logs, secrets and backups never copied. A name matches a file or folder anywhere;
 	 * a leading slash matches from the top of the plugin or theme folder only.
 	 */
-	public const SKIPPED_PATHS = array( '.git', '.svn', '.hg', '.github', '.wordpress-org', 'node_modules', '.DS_Store', '*.zip', '/tests', '/test' );
+	public const SKIPPED_PATHS = array( '.git', '.svn', '.hg', '.github', '.wordpress-org', 'node_modules', '.DS_Store', '*.zip', '/tests', '/test', 'error_log', '*.log', '.env*', '*.sql', '*.bak', '*.sqlite', 'wp-config*.php', '.htpasswd' );
 
 	/**
 	 * How much of each kind of file is left once zipped, by extension. Text
@@ -212,7 +212,7 @@ final class Limits {
 		 * appears; with a leading slash, such as /tests, it matches from the top
 		 * of the plugin or theme folder only.
 		 *
-		 * @param string[] $patterns Default .git, .svn, .hg, .github, .wordpress-org, node_modules, .DS_Store, *.zip, /tests and /test.
+		 * @param string[] $patterns Default .git, .svn, .hg, .github, .wordpress-org, node_modules, .DS_Store, *.zip, /tests, /test, error_log, *.log, .env*, *.sql, *.bak, *.sqlite, wp-config*.php and .htpasswd.
 		 */
 		$names = (array) apply_filters( 'update_rehearsal_skipped_paths', self::SKIPPED_PATHS );
 
@@ -354,20 +354,79 @@ final class Limits {
 	}
 
 	/**
+	 * Folder where bundles are built when nothing else is set: update-rehearsal/ in the uploads folder.
+	 *
+	 * @return string With a trailing slash. The system temp folder only when the uploads folder is unusable.
+	 */
+	public static function default_work_dir(): string {
+		$base = self::uploads_dir();
+
+		return '' !== $base ? $base . 'update-rehearsal/' : get_temp_dir() . 'update-rehearsal/';
+	}
+
+	/**
 	 * Folder where bundles are built.
 	 *
 	 * @return string With a trailing slash.
 	 */
 	public static function work_dir(): string {
+		$default = self::default_work_dir();
+
 		/**
 		 * Filters the folder where bundles are built. Each bundle gets a folder with a
 		 * random name inside it, removed after the rehearsal or within the hour.
 		 *
-		 * @param string $dir Default update-rehearsal/ in the system temp folder.
+		 * A folder inside the WordPress folder or wp-content, other than the uploads
+		 * folder, is ignored: a web server could hand its files out. Use a folder
+		 * outside the web root.
+		 *
+		 * @param string $dir Default update-rehearsal/ in the uploads folder.
 		 */
-		$dir = (string) apply_filters( 'update_rehearsal_work_dir', get_temp_dir() . 'update-rehearsal/' );
+		$dir     = trailingslashit( (string) apply_filters( 'update_rehearsal_work_dir', $default ) );
+		$uploads = self::uploads_dir();
+		if ( '/' === $dir || ( self::on_the_web( $dir ) && ( '' === $uploads || 0 !== strpos( wp_normalize_path( $dir ), $uploads ) ) ) ) {
+			return $default;
+		}
 
-		return trailingslashit( '' !== $dir ? $dir : get_temp_dir() . 'update-rehearsal/' );
+		return $dir;
+	}
+
+	/**
+	 * Whether the work folder is reachable by a web request, so the access rules are all that guard it.
+	 *
+	 * @param string|null $dir Folder, or null for the work folder.
+	 * @return bool
+	 */
+	public static function work_dir_on_the_web( ?string $dir = null ): bool {
+		return self::on_the_web( null === $dir ? self::work_dir() : $dir );
+	}
+
+	/**
+	 * The uploads folder of the main site.
+	 *
+	 * @return string With a trailing slash, or '' when it is not usable.
+	 */
+	private static function uploads_dir(): string {
+		$uploads = wp_upload_dir( null, false );
+
+		return empty( $uploads['error'] ) && ! empty( $uploads['basedir'] ) ? trailingslashit( wp_normalize_path( (string) $uploads['basedir'] ) ) : '';
+	}
+
+	/**
+	 * Whether a folder is inside the WordPress folder or wp-content.
+	 *
+	 * @param string $dir Folder.
+	 * @return bool
+	 */
+	private static function on_the_web( string $dir ): bool {
+		$dir = trailingslashit( wp_normalize_path( $dir ) );
+		foreach ( array( ABSPATH, WP_CONTENT_DIR ) as $root ) {
+			if ( 0 === strpos( $dir, trailingslashit( wp_normalize_path( $root ) ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
