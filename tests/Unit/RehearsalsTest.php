@@ -173,6 +173,7 @@ final class RehearsalsTest extends PluginTestCase {
 	}
 
 	public function test_a_plugin_tried_again_is_the_newest_entry_and_the_oldest_are_cut(): void {
+		$this->built();
 		$old = array();
 		for ( $i = 0; $i < 200; $i++ ) {
 			$old[ 'plugin:p' . $i . '/p.php' ] = array(
