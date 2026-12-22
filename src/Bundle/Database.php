@@ -38,6 +38,12 @@ class Database {
 	private const NOISE = '/(?:^|_)(?:sessions?|logs?)$/i';
 
 	/**
+	 * Name patterns of form plugins' entry tables: copied as structure only, so a person's message is not in the copy.
+	 * The structure stays, so the form checks still record an entry made inside the copy.
+	 */
+	private const ENTRIES = '/(?:^|_)(?:gf_entry(?:_meta|_notes)?|wpforms_entr(?:y|ies)(?:_fields|_meta)?|frm_items|frm_item_metas|fluentform_submissions|fluentform_entry_details|e_submissions(?:_values|_actions_log)?|cf7_?(?:entries|submissions)|nf3_(?:objects|object_meta))$/i';
+
+	/**
 	 * Largest INSERT statement, in bytes, before a new one starts.
 	 */
 	private const STATEMENT_BYTES = 1048576;
@@ -133,7 +139,7 @@ class Database {
 				continue;
 			} elseif ( $table['bytes'] > $threshold ) {
 				$excluded[ $name ] = 'size';
-			} elseif ( preg_match( self::NOISE, $name ) ) {
+			} elseif ( preg_match( self::NOISE, $name ) || preg_match( self::ENTRIES, $name ) ) {
 				$excluded[ $name ] = 'pattern';
 			}
 		}
