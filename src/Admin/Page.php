@@ -643,9 +643,11 @@ final class Page implements Service {
 			<fieldset class="urh-kinds">
 				<legend class="screen-reader-text"><?php esc_html_e( 'Kind of rehearsal', 'update-rehearsal' ); ?></legend>
 				<?php foreach ( Operations::KINDS as $kind ) : ?>
-					<?php if ( 'add' === $kind && ! $installs ) : ?>
-						<?php continue; ?>
-					<?php endif; ?>
+					<?php
+					if ( 'add' === $kind && ! $installs ) {
+						continue;
+					}
+					?>
 					<label>
 						<input type="radio" name="urh_kind" value="<?php echo esc_attr( $kind ); ?>" <?php checked( $pick['kind'], $kind ); ?>>
 						<?php echo esc_html( self::kind_label( $kind ) ); ?>
