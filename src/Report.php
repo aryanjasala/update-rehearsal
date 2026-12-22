@@ -94,7 +94,7 @@ final class Report {
 				'max'  => 100,
 			),
 		),
-		'bisect'   => array(
+		'bisect'      => array(
 			'interaction' => 'bool',
 			'gave_up'     => 'bool',
 			'runs'        => 'int',
