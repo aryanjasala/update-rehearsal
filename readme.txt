@@ -4,7 +4,7 @@ Tags: updates, staging, playground, php upgrade, testing
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -175,6 +175,18 @@ The bundle is built in an update-rehearsal folder inside your uploads folder, ea
 7. A report with the checkout and a form: each step before and after, and the step that broke.
 
 == Changelog ==
+
+= 1.2.0 =
+* Fix: leave contact form messages out of the copy
+* New: find the update that breaks a rehearsed queue
+* New: warn about updates nobody has rehearsed yet
+* New: list what the copy could not run on every report
+* Fix: build copies in the uploads folder, not a web reachable one
+* Fix: store a verdict only when it matches a built bundle
+* Fix: lock a bundle step and keep the newest rehearsal
+* Fix: replace license keys and keep form entries out of the copy
+* Fix: leave logs, secrets and backups out of the copy
+* Fix: page composite-key and keyless tables in a stable order
 
 = 1.1.0 =
 * New: wrap long code values on small screens and prefix the UI asset handles
