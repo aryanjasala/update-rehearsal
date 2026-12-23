@@ -808,6 +808,47 @@
 	}
 
 	// ---------------------------------------------------------------------
+	// Restoring a backup.
+	// ---------------------------------------------------------------------
+
+	/**
+	 * The result of one page of a restored backup. There is nothing to compare
+	 * with, so the page is judged against one that opens cleanly.
+	 *
+	 * @param {Object} url   path, label, admin.
+	 * @param {Object} after status, ms, html, errors (attributed).
+	 * @return {Object} Result with verdict and reasons.
+	 */
+	function restorePage( url, after ) {
+		const result = compareUrl( Object.assign( {}, url, { compare: false } ), { status: 200, html: 'ok', errors: [] }, after, {} );
+		result.reasons = result.reasons.map( ( reason ) => {
+			const code = { server_error: 'restore_status', status: 'restore_status', blank: 'restore_blank' }[ reason.code ];
+			return code ? Object.assign( {}, reason, { code } ) : reason;
+		} );
+		return result;
+	}
+
+	/**
+	 * What is wrong with a restored backup apart from its pages: code the
+	 * database expects and the backup lacks, and tables that did not load.
+	 *
+	 * @param {Object}   manifest     missing, site.table_prefix.
+	 * @param {Object[]} tablesFailed table, error.
+	 * @return {{verdict: string, reasons: Object[]}} Verdict and reasons.
+	 */
+	function restoreProblems( manifest, tablesFailed ) {
+		const prefix = ( manifest.site && manifest.site.table_prefix ) || '';
+		const core = [ 'posts', 'postmeta', 'options', 'users', 'usermeta', 'terms', 'term_taxonomy', 'term_relationships' ].map( ( table ) => prefix + table );
+		const reasons = ( manifest.missing || [] ).map( ( item ) => ( { code: 'restore_missing_' + item.type, name: item.name } ) );
+		let verdictName = reasons.length ? 'red' : 'green';
+		( tablesFailed || [] ).forEach( ( failed ) => {
+			reasons.push( { code: 'restore_table', name: failed.table, message: failed.error } );
+			verdictName = core.indexOf( failed.table ) !== -1 || verdictName === 'red' ? 'red' : 'amber';
+		} );
+		return { verdict: verdictName, reasons };
+	}
+
+	// ---------------------------------------------------------------------
 	// Rules from Axle Smoke Test, and checkout and form checks.
 	// ---------------------------------------------------------------------
 
@@ -1095,6 +1136,8 @@
 		newErrors,
 		isBlank,
 		compareUrl,
+		restorePage,
+		restoreProblems,
 		changeSummary,
 		updateConfirm,
 		verdict,

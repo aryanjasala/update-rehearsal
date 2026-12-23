@@ -168,7 +168,12 @@
 	 */
 	// eslint-disable-next-line no-shadow -- the selection passed in, a snapshot of what selection() read from the screen when the rehearsal started.
 	async function buildBundle( selection, onProgress ) {
-		let progress = await rest( '/bundles', { method: 'POST', data: { items: selection.items, php: selection.kind && selection.kind !== 'update' ? '' : selection.php } } );
+		const data = { items: selection.items, php: selection.kind && selection.kind !== 'update' ? '' : selection.php };
+		if ( selection.kind === 'restore' ) {
+			data.items = [];
+			data.backup = selection.backup;
+		}
+		let progress = await rest( '/bundles', { method: 'POST', data } );
 		onProgress( progress );
 		while ( ! progress.done ) {
 			if ( progress.phase === 'failed' ) {
@@ -458,6 +463,54 @@
 	}
 
 	/**
+	 * The words for a step of one kind of rehearsal.
+	 *
+	 * @param {string}        key   Step.
+	 * @param {Function|null} label Its usual words.
+	 * @param {string}        kind  update, add, remove or restore.
+	 * @return {string} Label.
+	 */
+	function stepLabel( key, label, kind ) {
+		if ( kind === 'restore' && key === 'before' ) {
+			return __( 'Check the pages of the restored site', 'update-rehearsal' );
+		}
+		return label ? label() : applyLabel( kind );
+	}
+
+	/**
+	 * Judges a restored backup: each page once, plus what is missing from it.
+	 *
+	 * @param {Object}   report   Report, filled in.
+	 * @param {Object[]} urls     Pages.
+	 * @param {Object[]} results  One per page.
+	 * @param {Object}   manifest Manifest.
+	 * @return {Object[]} Page results.
+	 */
+	function judgeRestore( report, urls, results, manifest ) {
+		const pages = urls.map( ( url, index ) => core.restorePage( url, results[ index ] ) );
+		const problems = core.restoreProblems( manifest, report.bundle.tables_failed );
+		const order = [ 'green', 'amber', 'red' ];
+		const worst = core.verdict( pages );
+		report.verdict = order.indexOf( problems.verdict ) > order.indexOf( worst ) ? problems.verdict : worst;
+		report.reasons = problems.reasons.concat( core.summariseReasons( pages ) ).map( reasonText );
+		// summariseReasons only groups the codes it knows.
+		pages.forEach( ( page ) => {
+			page.reasons
+				.filter( ( reason ) => reason.code === 'restore_status' || reason.code === 'restore_blank' )
+				.forEach( ( reason ) => report.reasons.push( reasonText( Object.assign( { paths: [ page.path ] }, reason ) ) ) );
+		} );
+		report.urls = pages.map( ( page ) => {
+			const out = Object.assign( {}, page, { before: { status: 0, ms: 0, bytes: 0 } } );
+			delete out.newErrors;
+			delete out.reasons;
+			return out;
+		} );
+		report.errors = core.collectErrors( pages );
+		report.sources = core.summariseSources( report.errors );
+		return pages;
+	}
+
+	/**
 	 * Builds the run panel.
 	 *
 	 * @param {HTMLElement} panel Container.
@@ -469,11 +522,13 @@
 		panel.removeAttribute( 'aria-busy' );
 		panel.setAttribute( 'aria-busy', 'true' );
 		const items = {};
+		// A restore changes nothing in the copy: the pages are checked once.
+		const steps = kind === 'restore' ? STEPS.filter( ( [ key ] ) => key !== 'apply' && key !== 'after' ) : STEPS;
 		const list = h(
 			'ol',
 			{ className: 'urh-steps' },
-			STEPS.map( ( [ key, label ] ) => {
-				items[ key ] = h( 'li', { className: 'urh-step', 'data-step': key }, h( 'span', { className: 'urh-step-label' }, label ? label() : applyLabel( kind ) ), ' ', h( 'span', { className: 'urh-step-detail' } ) );
+			steps.map( ( [ key, label ] ) => {
+				items[ key ] = h( 'li', { className: 'urh-step', 'data-step': key }, h( 'span', { className: 'urh-step-label' }, stepLabel( key, label, kind ) ), ' ', h( 'span', { className: 'urh-step-detail' } ) );
 				return items[ key ];
 			} )
 		);
@@ -500,8 +555,8 @@
 				if ( detail !== undefined ) {
 					item.querySelector( '.urh-step-detail' ).textContent = detail;
 				}
-				const index = STEPS.findIndex( ( [ name ] ) => name === key );
-				bar.value = Math.round( ( ( index + ( state === 'done' ? 1 : 0.5 ) ) / STEPS.length ) * 100 );
+				const index = steps.findIndex( ( [ name ] ) => name === key );
+				bar.value = Math.round( ( ( index + ( state === 'done' ? 1 : 0.5 ) ) / steps.length ) * 100 );
 			},
 			status( text ) {
 				status.textContent = text;
@@ -889,8 +944,9 @@
 		speak( __( 'The rehearsal started.', 'update-rehearsal' ) );
 
 		const uploads = selection.uploads || [];
-		const items =
-			kind === 'update'
+		const items = kind === 'restore'
+			? [ { key: 'restore:' + selection.backup, type: 'restore', /* translators: %s: date and time of the backup. */ name: sprintf( __( 'UpdraftPlus backup of %s', 'update-rehearsal' ), selection.date ) } ]
+			: kind === 'update'
 				? ( config.updates || [] ).filter( ( item ) => selection.items.indexOf( item.key ) !== -1 )
 				: ( selection.chosen || [] ).concat( uploads.map( ( upload ) => ( { key: upload.key, type: 'upload', name: upload.name, from: '', to: '' } ) ) );
 		const phpBefore = config.site.php;
@@ -934,6 +990,11 @@
 			context.manifest = manifest;
 			report.bundle = { id: bundle.id, bytes: bundle.files.reduce( ( sum, file ) => sum + file.bytes, 0 ), tables_failed: [] };
 			report.not_covered = Array.isArray( manifest.not_covered ) ? manifest.not_covered : [];
+			if ( kind === 'restore' ) {
+				report.items = manifest.updates.map( ( item ) => ( { key: item.key, type: item.type, name: item.name, from: '', to: '' } ) );
+				report.php = { from: manifest.php, to: manifest.php };
+				report.wp = { from: manifest.wp, to: manifest.wp };
+			}
 			ui.set( 'download', 'done' );
 			finishStep( 'download' );
 
@@ -965,6 +1026,15 @@
 			}
 			ui.set( 'before', 'done', sprintf( /* translators: %d: number of pages. */ __( '%d pages', 'update-rehearsal' ), urls.length ) );
 			finishStep( 'before' );
+
+			if ( kind === 'restore' ) {
+				current = 'compare';
+				ui.set( 'compare', 'active' );
+				judgeRestore( report, urls, before, manifest );
+				report.finished = new Date().toISOString();
+				report.duration = Date.now() - started.getTime();
+				return await storeAndShow( report, ui, context, {} );
+			}
 
 			current = 'apply';
 			ui.set( 'apply', 'active' );
@@ -1180,22 +1250,11 @@
 			report.finished = new Date().toISOString();
 			report.duration = Date.now() - started.getTime();
 
-			running = null;
-			const saved = await rest( '/rehearsals', { method: 'POST', data: { report } } );
-			ui.set( 'compare', 'done' );
-			finishStep( 'compare' );
-			ui.status( '' );
-
 			const previews = {};
 			urls.forEach( ( url, index ) => {
 				previews[ url.path ] = { before: core.previewHtml( before[ index ].html, urlsSeen[ 0 ], config.site.home ), after: core.previewHtml( after[ index ].html, copy.url, config.site.home ) };
 			} );
-			ui.done();
-			renderReport( ui.result, saved, { previews } );
-			ui.result.scrollIntoView( { block: 'start' } );
-			speak( sprintf( /* translators: %s: Green, Amber or Red. */ __( 'The rehearsal finished. Verdict: %s.', 'update-rehearsal' ), VERDICT_WORDS[ saved.verdict ] ? VERDICT_WORDS[ saved.verdict ]() : saved.verdict ) );
-			hooks().doAction( 'updateRehearsal.finished', saved.report, context );
-			return saved;
+			return await storeAndShow( report, ui, context, previews );
 		} catch ( error ) {
 			// The page is going away and already told the site it was stopped: a second, "failed" record would only confuse History.
 			const leaving = running && ( running.sent || running.unloading );
@@ -1225,6 +1284,29 @@
 			hooks().doAction( 'updateRehearsal.finished', report, context );
 			return saved || report;
 		}
+	}
+
+	/**
+	 * Stores a finished report and shows it.
+	 *
+	 * @param {Object} report   Report.
+	 * @param {Object} ui       Run panel.
+	 * @param {Object} context  Context for the hooks.
+	 * @param {Object} previews path => before and after HTML.
+	 * @return {Promise<Object>} The stored rehearsal.
+	 */
+	async function storeAndShow( report, ui, context, previews ) {
+		running = null;
+		const saved = await rest( '/rehearsals', { method: 'POST', data: { report } } );
+		ui.set( 'compare', 'done' );
+		hooks().doAction( 'updateRehearsal.stepFinished', 'compare', context );
+		ui.status( '' );
+		ui.done();
+		renderReport( ui.result, saved, { previews } );
+		ui.result.scrollIntoView( { block: 'start' } );
+		speak( sprintf( /* translators: %s: Green, Amber or Red. */ __( 'The rehearsal finished. Verdict: %s.', 'update-rehearsal' ), VERDICT_WORDS[ saved.verdict ] ? VERDICT_WORDS[ saved.verdict ]() : saved.verdict ) );
+		hooks().doAction( 'updateRehearsal.finished', saved.report, context );
+		return saved;
 	}
 
 	/**
@@ -1262,6 +1344,24 @@
 		const name = reason.source && reason.source.name ? reason.source.name : __( 'WordPress', 'update-rehearsal' );
 		const pages = pagesText( reason.paths );
 		switch ( reason.code ) {
+			case 'restore_status':
+				/* translators: 1: page, 2: HTTP status. */
+				return sprintf( __( '%1$s answered %2$d in the restored copy.', 'update-rehearsal' ), pages, reason.after );
+			case 'restore_blank':
+				/* translators: %s: page. */
+				return sprintf( __( 'Blank page in the restored copy: %s', 'update-rehearsal' ), pages );
+			case 'restore_missing_plugin':
+				/* translators: %s: plugin file. */
+				return sprintf( __( 'The plugin %s is active in the database, but the backup has no files for it.', 'update-rehearsal' ), reason.name );
+			case 'restore_missing_theme':
+				/* translators: %s: theme folder. */
+				return sprintf( __( 'The site uses the theme %s, but the backup has no files for it.', 'update-rehearsal' ), reason.name );
+			case 'restore_missing_files':
+				/* translators: %s: number of files. */
+				return sprintf( __( '%s files in the backup do not read back as they were stored.', 'update-rehearsal' ), reason.name );
+			case 'restore_table':
+				/* translators: 1: table name, 2: error message. */
+				return sprintf( __( 'The table %1$s did not load: %2$s', 'update-rehearsal' ), reason.name, reason.message );
 			case 'fatal':
 				/* translators: 1: plugin or theme name, 2: pages, 3: error message. */
 				return sprintf( __( 'Fatal error from %1$s on %2$s: %3$s', 'update-rehearsal' ), name, pages, reason.message );
@@ -1330,6 +1430,11 @@
 				green: __( 'Looks safe to remove: no new errors, and every page answers as before.', 'update-rehearsal' ),
 				amber: __( 'Check before you remove it: the copy works, but something is left over or missing.', 'update-rehearsal' ),
 				red: __( 'Do not remove it yet: something broke in the copy.', 'update-rehearsal' ),
+			},
+			restore: {
+				green: __( 'This backup opens: every page checked loads with no errors.', 'update-rehearsal' ),
+				amber: __( 'This backup opens, but not cleanly. Read what was found.', 'update-rehearsal' ),
+				red: __( 'Do not count on this backup: the restored copy is broken.', 'update-rehearsal' ),
 			},
 		};
 		// eslint-disable-next-line no-nested-ternary -- one message per verdict, kept as written.
@@ -1475,6 +1580,9 @@
 	 */
 	function itemText( item ) {
 		switch ( item.type ) {
+			case 'restore':
+				/* translators: %s: name of the backup. */
+				return sprintf( __( 'Restore %s', 'update-rehearsal' ), item.name );
 			case 'install':
 				/* translators: 1: plugin name, 2: version. */
 				return sprintf( __( 'Add %1$s %2$s', 'update-rehearsal' ), item.name, item.to ).trim();
@@ -1830,7 +1938,7 @@
 		const response = ( url ) => {
 			const was = time( url.before );
 			const now = time( url.after );
-			if ( was === now ) {
+			if ( was === now || report.kind === 'restore' ) {
 				return h( 'bdi', null, now );
 			}
 			return h(
@@ -1846,14 +1954,14 @@
 			{ className: 'axle-card' },
 			h( 'h3', { className: 'axle-card__title' }, __( 'Pages', 'update-rehearsal' ) ),
 			scrollable(
-				__( 'Pages checked, before and after', 'update-rehearsal' ),
+				report.kind === 'restore' ? __( 'Pages checked in the restored copy', 'update-rehearsal' ) : __( 'Pages checked, before and after', 'update-rehearsal' ),
 				h(
 					'table',
 					{ className: 'widefat striped urh-pages-table' },
 					h(
 						'thead',
 						null,
-						h( 'tr', null, [ __( 'Page', 'update-rehearsal' ), __( 'Response before and after', 'update-rehearsal' ), __( 'New errors', 'update-rehearsal' ), __( 'Changes', 'update-rehearsal' ), __( 'Verdict', 'update-rehearsal' ) ].map( ( label ) => h( 'th', { scope: 'col' }, label ) ) )
+						h( 'tr', null, [ __( 'Page', 'update-rehearsal' ), report.kind === 'restore' ? __( 'Response', 'update-rehearsal' ) : __( 'Response before and after', 'update-rehearsal' ), report.kind === 'restore' ? __( 'Errors', 'update-rehearsal' ) : __( 'New errors', 'update-rehearsal' ), __( 'Changes', 'update-rehearsal' ), __( 'Verdict', 'update-rehearsal' ) ].map( ( label ) => h( 'th', { scope: 'col' }, label ) ) )
 					),
 					h(
 						'tbody',
@@ -2164,6 +2272,10 @@
 	 */
 	function selection() {
 		const kind = currentKind();
+		if ( kind === 'restore' ) {
+			const backup = document.querySelector( 'input[name="urh_backup"]:checked' );
+			return { kind, items: [], php: '', chosen: [], uploads: [], checks: { checkout: false, forms: [] }, backup: backup ? backup.value : '', date: backup ? backup.getAttribute( 'data-date' ) : '' };
+		}
 		if ( kind === 'add' ) {
 			return { kind, items: chosen.map( ( item ) => item.key ), php: '', chosen: chosen.slice(), uploads: uploads.slice(), checks: pickedChecks() };
 		}
@@ -2194,6 +2306,9 @@
 		document.querySelectorAll( '.urh-pane' ).forEach( ( pane ) => {
 			pane.hidden = pane.getAttribute( 'data-kind' ) !== kind;
 		} );
+		document.querySelectorAll( '#urh-checks, .urh-estimate-region' ).forEach( ( part ) => {
+			part.hidden = kind === 'restore';
+		} );
 		refreshStart();
 	}
 
@@ -2208,6 +2323,11 @@
 		const box = document.querySelector( '.urh-estimate' );
 		const state = box ? box.getAttribute( 'data-state' ) : 'ok';
 		const chosenNow = selection();
+		if ( chosenNow.kind === 'restore' ) {
+			// The size of the live site says nothing about a backup.
+			start.disabled = ! chosenNow.backup;
+			return;
+		}
 		const empty = chosenNow.kind === 'update' ? ! chosenNow.items.length && ! chosenNow.php : ! chosenNow.items.length && ! chosenNow.uploads.length;
 		start.disabled = state === 'over' || state === 'pending' || empty;
 	}
@@ -2518,7 +2638,7 @@
 			return;
 		}
 		document.querySelectorAll( 'input[name="urh_kind"]' ).forEach( ( input ) => input.addEventListener( 'change', showKind ) );
-		document.querySelectorAll( 'input[name="urh_items[]"], input[name="urh_remove[]"], input[name="urh_remove_mode"], #urh-php' ).forEach( ( input ) => input.addEventListener( 'change', refreshStart ) );
+		document.querySelectorAll( 'input[name="urh_items[]"], input[name="urh_remove[]"], input[name="urh_remove_mode"], input[name="urh_backup"], #urh-php' ).forEach( ( input ) => input.addEventListener( 'change', refreshStart ) );
 		document.addEventListener( 'click', ( event ) => {
 			const target = event.target && event.target.closest ? event.target : null;
 			if ( ! target ) {
