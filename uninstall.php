@@ -29,6 +29,7 @@ function update_rehearsal_uninstall_site(): void {
 	delete_option( 'update_rehearsal_settings' );
 	delete_option( 'update_rehearsal_latest' );
 	delete_option( 'update_rehearsal_seen' );
+	delete_option( 'update_rehearsal_queue' );
 	delete_transient( 'update_rehearsal_scan' );
 	delete_option( 'update_rehearsal_bundle_ledger' );
 	delete_metadata( 'user', 0, 'update_rehearsal_steps_dismissed', '', true );

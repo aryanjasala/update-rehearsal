@@ -27,6 +27,7 @@ final class SettingsTest extends PluginTestCase {
 				'role_checks'      => false,
 				'check_steps'      => array(),
 				'retention_days'   => 90,
+				'queue_updates'    => false,
 			),
 			( new Settings() )->all()
 		);
