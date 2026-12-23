@@ -1003,6 +1003,16 @@ final class Page implements Service {
 			$html .= '<div class="notice notice-error inline urh-too-big"><p>' . esc_html( $estimate['message'] ) . '</p></div>';
 			$html .= self::skip_html( $estimate );
 		}
+		if ( ! empty( $estimate['skipped_file'] ) ) {
+			$html .= '<p class="urh-muted urh-skipped-file">' . esc_html(
+				sprintf(
+					/* translators: 1: file path under wp-content, 2: its size. */
+					__( 'The biggest file left out of the copy is %1$s (%2$s).', 'update-rehearsal' ),
+					$estimate['skipped_file']['name'],
+					size_format( $estimate['skipped_file']['bytes'], 1 )
+				)
+			) . '</p>';
+		}
 
 		$chosen = array();
 		$other  = array();
