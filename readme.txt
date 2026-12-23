@@ -33,6 +33,7 @@ How a rehearsal works:
 
 What the report shows:
 
+* **A mark on Dashboard > Updates** next to each update: the verdict of its last rehearsal, or a link to rehearse it first. You can also have new updates queued, to start when someone next opens Update Rehearsal.
 * **A verdict.** Green: no new errors, and every page answers as before. Amber: new warnings, notices or deprecations, a changed status, or visible changes. Red: a fatal error, a 500 or a blank page.
 * **New PHP errors grouped by plugin or theme**, read from the copy's debug.log. An error inside WordPress itself goes to the plugin that called it.
 * **Each page before and after**: HTTP status, response time, new errors, and what changed in the visible text and the page's elements.
@@ -102,8 +103,8 @@ The bundle from `wp update-rehearsal bundle` runs in @wp-playground/cli too, for
 
 Update Rehearsal uses WordPress Playground, from the WordPress project, to run the copy of your site in your browser.
 
-* What: when you press Start rehearsal, your browser loads Playground's runtime (remote.html, its scripts, PHP compiled to WebAssembly and a WordPress build) from https://playground.wordpress.net/ into a frame on the Update Rehearsal screen.
-* When: only after you press Start rehearsal. Nothing loads from playground.wordpress.net before that, and the plugin never contacts it from the server.
+* What: when a rehearsal starts, your browser loads Playground's runtime (remote.html, its scripts, PHP compiled to WebAssembly and a WordPress build) from https://playground.wordpress.net/ into a frame on the Update Rehearsal screen.
+* When: only after you press Start rehearsal, or, if you turned on queued rehearsals, when a queued one starts on the Update Rehearsal screen after its countdown. Nothing loads from playground.wordpress.net before that, and the plugin never contacts it from the server.
 * What is sent: your browser requests Playground's files the way it requests any web page, so playground.wordpress.net sees your IP address and browser. Your site's database and code go from your site to your browser, never to playground.wordpress.net. The copy runs locally in your browser.
 * Terms: WordPress Playground is part of the WordPress project, https://wordpress.org/about/privacy/ applies.
 
@@ -137,7 +138,7 @@ Yes: tick "Select all" in the update table. If the set turns red and holds two o
 
 = Does it rehearse by itself when an update appears? =
 
-No. The copy runs in your browser, so a person has to start it. What the plugin does without you: it notes when each update first showed up, lists the ones nobody rehearsed on the Update Rehearsal screen, and Tools > Site Health warns when one has waited more than 3 days (change it with the `update_rehearsal_warn_after_days` filter). A result is kept per update version, so a rehearsal by one admin counts for everyone. `wp update-rehearsal updates` shows the same list.
+Not by default. The copy runs in your browser, so a person has to open Update Rehearsal. If you turn on "Queue a rehearsal of updates that were not rehearsed yet" on the Settings tab, it starts when someone next opens that screen, after a short countdown with a Cancel button, and nowhere else. Dashboard > Updates shows a green, amber or red mark next to each rehearsed update, and can cancel a queued one. What the plugin also does: it notes when each update first showed up, lists the ones nobody rehearsed on the Update Rehearsal screen, and Tools > Site Health warns when one has waited more than 3 days (change it with the `update_rehearsal_warn_after_days` filter). A result is kept per update version, so a rehearsal by one admin counts for everyone. `wp update-rehearsal updates` shows the same list.
 
 = Is the copy exactly my site? =
 
