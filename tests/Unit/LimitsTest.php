@@ -120,6 +120,15 @@ final class LimitsTest extends PluginTestCase {
 		$this->assertSame( $this->tmp . '/update-rehearsal/', Limits::work_dir() );
 	}
 
+	public function test_bisect_runs_default_to_eight_and_stay_between_zero_and_twenty(): void {
+		$this->assertSame( 8, Limits::bisect_runs() );
+
+		Filters\expectApplied( 'update_rehearsal_bisect_runs' )->times( 3 )->andReturn( -4, 0, 99 );
+		$this->assertSame( 0, Limits::bisect_runs() );
+		$this->assertSame( 0, Limits::bisect_runs() );
+		$this->assertSame( 20, Limits::bisect_runs() );
+	}
+
 	public function test_a_work_folder_inside_the_web_root_other_than_uploads_is_refused(): void {
 		Functions\when( 'wp_upload_dir' )->justReturn( array( 'basedir' => WP_CONTENT_DIR . '/uploads' ) );
 		Filters\expectApplied( 'update_rehearsal_work_dir' )->times( 3 )->andReturn( WP_CONTENT_DIR . '/rehearsals', WP_CONTENT_DIR . '/uploads/custom', ABSPATH . 'tmp' );

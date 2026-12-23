@@ -151,4 +151,25 @@ final class ReportTest extends PluginTestCase {
 		$this->assertSame( 'Red', Report::verdict_name( 'red' ) );
 		$this->assertSame( 'Failed', Report::verdict_name( '' ) );
 	}
+
+	public function test_the_bisect_result_is_kept_clean(): void {
+		$report = Report::sanitize(
+			array(
+				'status' => 'finished',
+				'bisect' => array(
+					'interaction' => 0,
+					'gave_up'     => 1,
+					'runs'        => '3',
+					'culprits'    => array( array( 'keys' => array( 'plugin:a/a.php' ), 'names' => array( 'Plugin A' ), 'x' => 'dropped' ) ),
+					'safe'        => array( 'plugin:b/b.php' ),
+				),
+			)
+		);
+
+		$this->assertSame( 3, $report['bisect']['runs'] );
+		$this->assertTrue( $report['bisect']['gave_up'] );
+		$this->assertFalse( $report['bisect']['interaction'] );
+		$this->assertSame( array( array( 'keys' => array( 'plugin:a/a.php' ), 'names' => array( 'Plugin A' ) ) ), $report['bisect']['culprits'] );
+		$this->assertSame( array( 'plugin:b/b.php' ), $report['bisect']['safe'] );
+	}
 }

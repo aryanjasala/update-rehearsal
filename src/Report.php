@@ -94,6 +94,28 @@ final class Report {
 				'max'  => 100,
 			),
 		),
+		'bisect'      => array(
+			'interaction' => 'bool',
+			'gave_up'     => 'bool',
+			'runs'        => 'int',
+			'culprits'    => array(
+				'list' => array(
+					'keys'  => array(
+						'list' => 'text',
+						'max'  => 50,
+					),
+					'names' => array(
+						'list' => 'text',
+						'max'  => 50,
+					),
+				),
+				'max'  => 10,
+			),
+			'safe'        => array(
+				'list' => 'text',
+				'max'  => 50,
+			),
+		),
 		'not_covered' => array(
 			'list' => array(
 				'id'     => 'key',

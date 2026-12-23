@@ -145,6 +145,21 @@ final class Limits {
 	}
 
 	/**
+	 * Most extra copies a rehearsal of several updates may start to find which one breaks it.
+	 *
+	 * @return int Zero turns the search off.
+	 */
+	public static function bisect_runs(): int {
+		/**
+		 * Filters how many extra copies the search for the update that breaks the
+		 * site may start. Each one loads the whole bundle again, so it costs time.
+		 *
+		 * @param int $runs Default 8. Zero turns the search off, at most 20.
+		 */
+		return max( 0, min( 20, (int) apply_filters( 'update_rehearsal_bisect_runs', 8 ) ) );
+	}
+
+	/**
 	 * Address of Playground's remote.html.
 	 *
 	 * @return string

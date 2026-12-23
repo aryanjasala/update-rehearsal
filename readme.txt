@@ -124,6 +124,10 @@ It stays in your browser. It goes into the copy and nowhere else, and it is not 
 
 Yes. Choose "Deactivate and delete" and the copy deactivates the plugin and deletes it with its uninstall code. The report lists shortcodes and blocks left without it on the pages checked. This site keeps the plugin until you do it yourself, and the link in the report asks first.
 
+= Can I rehearse every pending update at once? =
+
+Yes: tick "Select all" in the update table. If the set turns red and holds two or more plugin or theme updates, the rehearsal tries parts of the set on fresh copies to name the update that breaks it, and marks the rest as safe when they pass together. The search starts at most 8 extra copies (`update_rehearsal_bisect_runs` changes that, 0 turns it off).
+
 = Does it rehearse by itself when an update appears? =
 
 No. The copy runs in your browser, so a person has to start it. What the plugin does without you: it notes when each update first showed up, lists the ones nobody rehearsed on the Update Rehearsal screen, and Tools > Site Health warns when one has waited more than 3 days (change it with the `update_rehearsal_warn_after_days` filter). A result is kept per update version, so a rehearsal by one admin counts for everyone. `wp update-rehearsal updates` shows the same list.
