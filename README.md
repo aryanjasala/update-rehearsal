@@ -34,6 +34,7 @@ Updating a plugin, a theme, WordPress or the PHP version on a live site is a gam
 - **Plugin, theme and WordPress updates**, from the same update data the updater uses, so premium plugins that hook into it work too
 - **Try a plugin before you install it**: search WordPress.org by name or slug, or choose a zip file that stays in your browser. The report lists what the plugin added: tables, options, autoloaded bytes, scheduled tasks, admin menu items, and the scripts and stylesheets it puts on each page, with their size
 - **Try life without a plugin**: deactivate, or deactivate and delete, one or several installed plugins on the copy. The report lists shortcodes and blocks left without their plugin on the pages checked, and admin screens that went missing
+- **Rehearse a restore of an UpdraftPlus backup**: the backup's database, plugins and themes open in a copy and your pages are checked on it, with the same secrets and personal data replaced. The backup is only read, and the live site is not restored or changed
 - **Pages as a logged-in person**: the copy logs in a throwaway user with a role and checks the dashboard and posts list as an editor, My account as a customer when WooCommerce is active, and any steps you write: open a page, log in as a role, submit a search
 - **A checkout and a form, before and after**: the copy turns on an offline payment method, orders an in-stock product through the Store API, sends your Contact Form 7, Gravity Forms or WPForms forms, checks the order, the entry and the emails the copy would have sent, and the report names the step that broke. It never happens on your site
 - **Entry points where you are**: "Try on a copy first" on the cards of Plugins > Add New, and "Try removing on a copy" in the row of each installed plugin
@@ -72,6 +73,8 @@ wp update-rehearsal show 42
 
 # The same copy in @wp-playground/cli, for CI
 wp update-rehearsal bundle --output=bundle.zip
+wp update-rehearsal backups
+wp update-rehearsal bundle --backup=<id> --output=restore.zip
 wp update-rehearsal bundle --add=hello-dolly --output=bundle.zip
 wp update-rehearsal bundle --delete=akismet --output=bundle.zip
 unzip -q bundle.zip -d bundle
@@ -102,7 +105,7 @@ npx @wp-playground/cli@latest server --mount=./bundle:/urh --blueprint=./bundle/
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | How a rehearsal runs, the three kinds, logged-in checks, checkout and forms, verdicts, hooks, abilities, WP-CLI, CI, the bundle format, data and privacy (what the copy keeps and replaces) |
+| [Reference](docs/REFERENCE.md) | How a rehearsal runs, the kinds, restoring a backup, logged-in checks, checkout and forms, verdicts, hooks, abilities, WP-CLI, CI, the bundle format, data and privacy (what the copy keeps and replaces) |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -123,6 +126,7 @@ src/
 ├── Checks.php            the checkout and forms a person may rehearse (lists only)
 ├── SmokeTest.php         Axle Smoke Test's key URLs and rules, guarded calls
 ├── Bundle/               database export, Scrub.php (what the copy replaces), code, size estimate, step-by-step builder, Playground scripts (checks.php runs the checkout and forms in the copy)
+├── Restore/              UpdraftPlus sets, SQL and serialized text readers, the bundle pieces of a backup
 ├── Rehearsals.php        stored reports
 ├── Report.php            cleaning a report from the browser, the verdict filter
 ├── Rest/Controller.php   bundles and reports over REST
