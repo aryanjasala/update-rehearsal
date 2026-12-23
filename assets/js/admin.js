@@ -944,11 +944,14 @@
 		speak( __( 'The rehearsal started.', 'update-rehearsal' ) );
 
 		const uploads = selection.uploads || [];
-		const items = kind === 'restore'
-			? [ { key: 'restore:' + selection.backup, type: 'restore', /* translators: %s: date and time of the backup. */ name: sprintf( __( 'UpdraftPlus backup of %s', 'update-rehearsal' ), selection.date ) } ]
-			: kind === 'update'
-				? ( config.updates || [] ).filter( ( item ) => selection.items.indexOf( item.key ) !== -1 )
-				: ( selection.chosen || [] ).concat( uploads.map( ( upload ) => ( { key: upload.key, type: 'upload', name: upload.name, from: '', to: '' } ) ) );
+		let items;
+		if ( kind === 'restore' ) {
+			items = [ { key: 'restore:' + selection.backup, type: 'restore', /* translators: %s: date and time of the backup. */ name: sprintf( __( 'UpdraftPlus backup of %s', 'update-rehearsal' ), selection.date ) } ];
+		} else if ( kind === 'update' ) {
+			items = ( config.updates || [] ).filter( ( item ) => selection.items.indexOf( item.key ) !== -1 );
+		} else {
+			items = ( selection.chosen || [] ).concat( uploads.map( ( upload ) => ( { key: upload.key, type: 'upload', name: upload.name, from: '', to: '' } ) ) );
+		}
 		const phpBefore = config.site.php;
 		const phpAfter = kind === 'update' ? selection.php || phpBefore : phpBefore;
 		const context = { kind, items: selection.items.slice(), php: phpAfter };
