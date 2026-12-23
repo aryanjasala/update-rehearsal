@@ -220,6 +220,18 @@ test.describe( 'Update Rehearsal', () => {
 		wpEval( "delete_transient( 'urh_e2e_secret' ); delete_option( 'urh_e2e_kept' ); @unlink( '/tmp/urh-e2e.zip' ); @unlink( '/tmp/urh-e2e-part.zip' );" );
 	} );
 
+	test( 'a report lists what the copy could not run in a Not covered panel', async ( { page, rest } ) => {
+		const notes = [ { id: 'outgoing', label: 'Outgoing requests', detail: 'The copy cannot reach payment gateways.' }, { id: 'cron', label: 'Scheduled tasks', detail: 'WP-Cron does not run in the copy.' } ];
+		const saved = await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: Object.assign( report( 'green' ), { not_covered: notes } ) } );
+		expect( show( saved.body.id ).report.not_covered ).toEqual( notes );
+
+		await page.goto( PAGE + '&rehearsal=' + saved.body.id );
+		const panel = page.locator( '.urh-not-covered' );
+		await expect( panel ).toContainText( 'Not covered by this rehearsal' );
+		await expect( panel.locator( 'li' ) ).toHaveCount( 2 );
+		await expect( panel ).toContainText( 'Outgoing requests' );
+	} );
+
 	test( 'a report that names no bundle this site built is stored but never shown as a verdict', async ( { rest } ) => {
 		wpEval( "update_option( 'urh_e2e_proof', 1 );" );
 		const saved = await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: report( 'green' ) } );

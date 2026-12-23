@@ -126,7 +126,7 @@ Yes. Choose "Deactivate and delete" and the copy deactivates the plugin and dele
 
 = Is the copy exactly my site? =
 
-Close, not exact. Playground runs WordPress on SQLite instead of MySQL, with the latest release of your WordPress branch (6.6.5 for a site on 6.6.2, for example), and without your wp-config.php constants, your server setup or your uploads. If a table does not load into SQLite, the report lists it. Because the before and after copies share all of that, the comparison between them is still fair.
+Close, not exact. Playground runs WordPress on SQLite instead of MySQL, with the latest release of your WordPress branch (6.6.5 for a site on 6.6.2, for example), and without your wp-config.php constants, your server setup or your uploads. If a table does not load into SQLite, the report lists it. Every report also has a Not covered panel: outgoing requests, email, scheduled tasks, drop-ins left out and tables copied without rows, so a green is read for what the copy could run. Because the before and after copies share all of that, the comparison between them is still fair.
 
 = Can it rehearse a PHP upgrade? =
 

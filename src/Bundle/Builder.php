@@ -650,6 +650,7 @@ class Builder {
 				'code'     => $job['code_bytes'],
 				'packed'   => (int) ( $job['packed_bytes'] ?? 0 ),
 			),
+			'not_covered'    => Coverage::notes( $job ),
 			'files'          => $this->public_files( $job ),
 		);
 	}

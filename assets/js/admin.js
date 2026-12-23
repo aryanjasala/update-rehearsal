@@ -933,6 +933,7 @@
 			const manifest = JSON.parse( new TextDecoder().decode( files.get( 'manifest.json' ) ) );
 			context.manifest = manifest;
 			report.bundle = { id: bundle.id, bytes: bundle.files.reduce( ( sum, file ) => sum + file.bytes, 0 ), tables_failed: [] };
+			report.not_covered = Array.isArray( manifest.not_covered ) ? manifest.not_covered : [];
 			ui.set( 'download', 'done' );
 			finishStep( 'download' );
 
@@ -1308,6 +1309,7 @@
 			removedCard( report ),
 			pagesTable( report, previews ),
 			failedTables( report ),
+			notCovered( report ),
 		];
 		body.append( ...parts.filter( Boolean ) );
 		container.textContent = '';
@@ -1968,6 +1970,26 @@
 			page.setAttribute( 'aria-hidden', 'true' );
 		}
 		closeButton.focus();
+	}
+
+	/**
+	 * What the copy could not run or test, so a green is read for what it covers.
+	 *
+	 * @param {Object} report Report.
+	 * @return {HTMLElement|null} Note.
+	 */
+	function notCovered( report ) {
+		const notes = report.not_covered || [];
+		if ( ! notes.length || report.status === 'failed' ) {
+			return null;
+		}
+		return h(
+			'div',
+			{ className: 'axle-card urh-not-covered' },
+			h( 'h3', { className: 'axle-card__title' }, __( 'Not covered by this rehearsal', 'update-rehearsal' ) ),
+			h( 'p', { className: 'description' }, __( 'The copy could not run or test these, so the verdict says nothing about them.', 'update-rehearsal' ) ),
+			h( 'ul', null, notes.map( ( note ) => h( 'li', null, h( 'strong', null, note.label ), note.detail ? ' ' + note.detail : '' ) ) )
+		);
 	}
 
 	/**
