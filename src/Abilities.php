@@ -254,7 +254,7 @@ final class Abilities implements Service {
 		$this->ability(
 			'get-bundle-estimate',
 			__( 'Get the rehearsal bundle size', 'update-rehearsal' ),
-			__( 'How big a copy of this site would be once zipped (database and code), the size limit, whether the site is over it, the biggest tables and plugin or theme folders, and the tables copied without their rows.', 'update-rehearsal' ),
+			__( 'How big a copy of this site would be once zipped (database and code), the size limit, whether the site is over it, the biggest tables and plugin or theme folders, the biggest file left out, and the tables copied without their rows.', 'update-rehearsal' ),
 			array(
 				'type'                 => 'object',
 				'properties'           => array(),
@@ -279,6 +279,10 @@ final class Abilities implements Service {
 					'max_bytes'       => array( 'type' => 'integer' ),
 					'over_limit'      => array( 'type' => 'boolean' ),
 					'folders'         => array( 'type' => 'array' ),
+					'skipped_file'    => array(
+						'type'        => array( 'object', 'null' ),
+						'description' => 'The biggest file a skip rule left out: name and bytes.',
+					),
 					'threshold'       => array( 'type' => 'integer' ),
 					'tables'          => array( 'type' => 'array' ),
 					'biggest'         => array( 'type' => 'array' ),
