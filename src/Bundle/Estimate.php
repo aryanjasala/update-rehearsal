@@ -50,7 +50,7 @@ class Estimate {
 	 *                      gives a pending estimate instead, so a screen can load
 	 *                      fast and ask for the rest afterwards.
 	 * @param bool $fresh   Measure the code again even when a measurement is stored.
-	 * @return array{database_bytes: int, database_packed: int, code_bytes: int, code_packed: int, raw_bytes: int, total_bytes: int, max_bytes: int, over_limit: bool, pending: bool, measured: int, threshold: int, tables: array[], biggest: array[], excluded: array[], folders: array[], inactive: bool, message: string}
+	 * @return array{database_bytes: int, database_packed: int, code_bytes: int, code_packed: int, raw_bytes: int, total_bytes: int, max_bytes: int, over_limit: bool, pending: bool, measured: int, threshold: int, tables: array[], biggest: array[], excluded: array[], folders: array[], skipped_file: array{name: string, bytes: int}|null, inactive: bool, message: string}
 	 */
 	public function get( bool $measure = true, bool $fresh = false ): array {
 		$tables   = array();
@@ -99,6 +99,7 @@ class Estimate {
 			'folders'  => array(),
 			'measured' => 0,
 		);
+		$skipped  = $code['skipped'] ?? null;
 		$packed   = (int) round( $database * Limits::pack_ratios()['database'] );
 		$max      = Limits::bundle_max_bytes();
 		$total    = $packed + (int) $code['packed'];
@@ -126,6 +127,7 @@ class Estimate {
 				)
 			),
 			'folders'         => array_slice( (array) $code['folders'], 0, 5 ),
+			'skipped_file'    => $skipped,
 			'inactive'        => $this->code->includes_inactive(),
 			'message'         => '',
 		);

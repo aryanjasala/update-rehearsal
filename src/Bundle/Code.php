@@ -141,7 +141,7 @@ class Code implements Service {
 	 * when it is still good for the current settings.
 	 *
 	 * @param bool $fresh Measure again even when a measurement is stored.
-	 * @return array{bytes: int, packed: int, files: int, folders: array<int, array{name: string, kind: string, bytes: int, packed: int}>, measured: int, key: string}
+	 * @return array{bytes: int, packed: int, files: int, folders: array<int, array{name: string, kind: string, bytes: int, packed: int}>, skipped: array{name: string, bytes: int}|null, measured: int, key: string}
 	 */
 	public function measure( bool $fresh = false ): array {
 		$cached = $fresh ? null : $this->cached();
@@ -154,6 +154,7 @@ class Code implements Service {
 		$bytes   = 0;
 		$packed  = 0;
 		$count   = 0;
+		$skipped = null;
 		foreach ( $this->measure_sources( false ) as $source ) {
 			$folder = array(
 				'name'   => (string) preg_replace( '#^wp-content/#', '', $source['zip'] ),
@@ -169,6 +170,9 @@ class Code implements Service {
 			$bytes    += $folder['bytes'];
 			$packed   += $folder['packed'];
 			$folders[] = $folder;
+			if ( $source['skipped'] && ( null === $skipped || $source['skipped']['bytes'] > $skipped['bytes'] ) ) {
+				$skipped = $source['skipped'];
+			}
 		}
 		usort(
 			$folders,
@@ -182,6 +186,7 @@ class Code implements Service {
 			'packed'   => $packed,
 			'files'    => $count,
 			'folders'  => $folders,
+			'skipped'  => $skipped,
 			'measured' => time(),
 			'key'      => $this->key(),
 		);
@@ -245,24 +250,26 @@ class Code implements Service {
 	 * Each source with its files.
 	 *
 	 * @param bool $readable Only files PHP can read, for the bundle.
-	 * @return array<int, array{zip: string, kind: string, files: array}>
+	 * @return array<int, array{zip: string, kind: string, files: array, skipped: array{name: string, bytes: int}|null}>
 	 */
 	private function measure_sources( bool $readable ): array {
 		$skip = Limits::skipped_paths();
 		$dev  = Limits::skip_dev_packages();
 		$out  = array();
 		foreach ( $this->sources() as $source ) {
+			$left_out = null;
 			if ( is_file( $source['path'] ) ) {
 				$files = array( array( $source['path'], $source['zip'], (int) filesize( $source['path'] ) ) );
 			} elseif ( is_dir( $source['path'] ) ) {
-				$files = self::walk( $source['path'], $source['zip'], $skip, $dev ? self::dev_packages( $source['path'] ) : array(), $readable );
+				$files = self::walk( $source['path'], $source['zip'], $skip, $dev ? self::dev_packages( $source['path'] ) : array(), $readable, $left_out );
 			} else {
 				continue;
 			}
 			$out[] = array(
-				'zip'   => $source['zip'],
-				'kind'  => $source['kind'],
-				'files' => $files,
+				'zip'     => $source['zip'],
+				'kind'    => $source['kind'],
+				'files'   => $files,
+				'skipped' => $left_out,
 			);
 		}
 
@@ -290,19 +297,31 @@ class Code implements Service {
 	 * @param string[] $skip     Patterns to leave out, see Limits::skipped_paths().
 	 * @param array    $dev      Composer development packages: folder => files to keep, from dev_packages().
 	 * @param bool     $readable Only files PHP can read.
+	 * @param array    $biggest  Set to the biggest file a skip pattern left out: name (path under wp-content) and bytes. Skipped folders are not read.
 	 * @return array<int, array{0: string, 1: string, 2: int}>
 	 */
-	public static function walk( string $dir, string $zip, array $skip, array $dev = array(), bool $readable = true ): array {
+	public static function walk( string $dir, string $zip, array $skip, array $dev = array(), bool $readable = true, ?array &$biggest = null ): array {
 		$dir      = untrailingslashit( wp_normalize_path( $dir ) );
 		$cut      = strlen( $dir ) + 1;
 		$files    = array();
 		$iterator = new \RecursiveIteratorIterator(
 			new \RecursiveCallbackFilterIterator(
 				new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ),
-				static function ( \SplFileInfo $file ) use ( $skip, $dev, $cut ): bool {
+				static function ( \SplFileInfo $file ) use ( $skip, $dev, $cut, $zip, &$biggest ): bool {
 					$relative = substr( wp_normalize_path( $file->getPathname() ), $cut );
 
-					return ! self::skipped( $relative, $file->getFilename(), $skip ) && self::kept_by_dev( $relative, $file->isDir(), $dev );
+					if ( self::skipped( $relative, $file->getFilename(), $skip ) ) {
+						if ( $file->isFile() && ! $file->isLink() && ( null === $biggest || $file->getSize() > $biggest['bytes'] ) ) {
+							$biggest = array(
+								'name'  => (string) preg_replace( '#^wp-content/#', '', $zip . '/' . $relative ),
+								'bytes' => (int) $file->getSize(),
+							);
+						}
+
+						return false;
+					}
+
+					return self::kept_by_dev( $relative, $file->isDir(), $dev );
 				}
 			)
 		);
