@@ -21,15 +21,18 @@ defined( 'ABSPATH' ) || exit;
  */
 class Operations {
 
-	public const KINDS = array( 'update', 'add', 'remove' );
+	public const KINDS = array( 'update', 'add', 'remove', 'restore' );
 
 	/**
 	 * Which kind of rehearsal an item type belongs to.
 	 *
-	 * @param string $type plugin, theme, core, install, upload, deactivate or delete.
-	 * @return string update, add or remove.
+	 * @param string $type plugin, theme, core, install, upload, deactivate, delete or restore.
+	 * @return string update, add, remove or restore.
 	 */
 	public static function kind_of_type( string $type ): string {
+		if ( 'restore' === $type ) {
+			return 'restore';
+		}
 		if ( in_array( $type, array( 'install', 'upload' ), true ) ) {
 			return 'add';
 		}
@@ -237,7 +240,8 @@ class Operations {
 			$type = (string) ( $item['type'] ?? '' );
 			$key  = (string) ( $item['key'] ?? '' );
 			$id   = (string) substr( $key, (int) strpos( $key, ':' ) + 1 );
-			if ( '' === $id || 'update' === self::kind_of_type( $type ) ) {
+			// Only adding and removing a plugin have something to do for real from here.
+			if ( '' === $id || ! in_array( self::kind_of_type( $type ), array( 'add', 'remove' ), true ) ) {
 				continue;
 			}
 			// What the link does for real, checked for this plugin.

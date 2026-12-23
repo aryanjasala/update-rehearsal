@@ -153,14 +153,19 @@ final class Controller implements Service {
 				'callback'            => array( $this, 'create_bundle' ),
 				'permission_callback' => $can,
 				'args'                => array(
-					'items' => array(
+					'items'  => array(
 						'type'    => 'array',
 						'items'   => array( 'type' => 'string' ),
 						'default' => array(),
 					),
-					'php'   => array(
+					'php'    => array(
 						'type'    => 'string',
 						'default' => '',
+					),
+					'backup' => array(
+						'type'    => 'string',
+						'default' => '',
+						'pattern' => '^([0-9a-f]{12})?$',
 					),
 				),
 			)
@@ -289,13 +294,16 @@ final class Controller implements Service {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function create_bundle( $request ) {
-		$progress = $this->builder->create(
-			array(
-				'items' => (array) $request->get_param( 'items' ),
-				'php'   => (string) $request->get_param( 'php' ),
-				'user'  => get_current_user_id(),
-			)
+		$args   = array(
+			'items' => (array) $request->get_param( 'items' ),
+			'php'   => (string) $request->get_param( 'php' ),
+			'user'  => get_current_user_id(),
 		);
+		$backup = (string) $request->get_param( 'backup' );
+		if ( '' !== $backup ) {
+			$args['backup'] = $backup;
+		}
+		$progress = $this->builder->create( $args );
 
 		return is_wp_error( $progress ) ? $progress : rest_ensure_response( $progress );
 	}
