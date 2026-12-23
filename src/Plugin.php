@@ -9,6 +9,7 @@ namespace AryanX\Axle\UpdateRehearsal;
 
 use AryanX\Axle\UpdateRehearsal\Admin\Page;
 use AryanX\Axle\UpdateRehearsal\Admin\PluginsScreen;
+use AryanX\Axle\UpdateRehearsal\Admin\UpdatesScreen;
 use AryanX\Axle\UpdateRehearsal\Bundle\Builder;
 use AryanX\Axle\UpdateRehearsal\Bundle\Code;
 use AryanX\Axle\UpdateRehearsal\Bundle\Database;
@@ -146,12 +147,14 @@ final class Plugin {
 	 * Registers the services.
 	 */
 	private function register(): void {
+		$queue    = new Queue( $this->updates, $this->rehearsals, $this->settings );
 		$services = array(
 			$this->rehearsals,
 			$this->code,
 			new Cleanup( $this->settings, $this->builder, $this->rehearsals ),
-			new Controller( $this->builder, $this->estimate, $this->rehearsals, $this->settings, $this->updates ),
-			new Page( $this->settings, $this->updates, $this->estimate, $this->rehearsals, $this->urls, $this->restorer ),
+			new Controller( $this->builder, $this->estimate, $this->rehearsals, $this->settings, $this->updates, $queue ),
+			new Page( $this->settings, $this->updates, $this->estimate, $this->rehearsals, $this->urls, $this->restorer, $queue ),
+			new UpdatesScreen( $this->updates, $this->rehearsals, $queue ),
 			new PluginsScreen( $this->rehearsals ),
 			new Watcher( $this->updates, $this->rehearsals ),
 			new SiteHealth( $this->estimate ),
@@ -164,7 +167,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'update-rehearsal', new Command( $this->settings, $this->estimate, $this->builder, $this->updates, $this->rehearsals, $this->restorer ) );
+			\WP_CLI::add_command( 'update-rehearsal', new Command( $this->settings, $this->estimate, $this->builder, $this->updates, $this->rehearsals, $this->restorer, $queue ) );
 		}
 	}
 }
