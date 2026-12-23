@@ -11,6 +11,7 @@ use AryanX\Axle\UpdateRehearsal\Bundle\Builder;
 use AryanX\Axle\UpdateRehearsal\Bundle\Estimate;
 use AryanX\Axle\UpdateRehearsal\Checks;
 use AryanX\Axle\UpdateRehearsal\Rehearsals;
+use AryanX\Axle\UpdateRehearsal\Restore\Restorer;
 use AryanX\Axle\UpdateRehearsal\Settings;
 use AryanX\Axle\UpdateRehearsal\Updates;
 use AryanX\Axle\UpdateRehearsal\Watcher;
@@ -63,6 +64,13 @@ final class Command {
 	private Rehearsals $rehearsals;
 
 	/**
+	 * Backup sets.
+	 *
+	 * @var Restorer|null
+	 */
+	private ?Restorer $restorer;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Settings   $settings   Saved settings.
@@ -70,8 +78,10 @@ final class Command {
 	 * @param Builder    $builder    Bundle builder.
 	 * @param Updates    $updates    Pending updates.
 	 * @param Rehearsals $rehearsals Stored reports.
+	 * @param Restorer   $restorer   Backup sets.
 	 */
-	public function __construct( Settings $settings, Estimate $estimate, Builder $builder, Updates $updates, Rehearsals $rehearsals ) {
+	public function __construct( Settings $settings, Estimate $estimate, Builder $builder, Updates $updates, Rehearsals $rehearsals, ?Restorer $restorer = null ) {
+		$this->restorer   = $restorer;
 		$this->settings   = $settings;
 		$this->estimate   = $estimate;
 		$this->builder    = $builder;
@@ -159,6 +169,9 @@ final class Command {
 	 * [--delete=<plugins>]
 	 * : Rehearse deactivating and deleting plugins, written like --remove.
 	 *
+	 * [--backup=<id>]
+	 * : Build the bundle from an UpdraftPlus backup instead of this site, to rehearse restoring it. IDs: `wp update-rehearsal backups`. The other item options are ignored.
+	 *
 	 * [--php=<version>]
 	 * : PHP version the Blueprint asks for, such as 8.4. Default: the version this site runs.
 	 *
@@ -197,11 +210,14 @@ final class Command {
 			$keys[] = 'delete:' . $this->plugin_file( $plugin );
 		}
 
+		$backup = (string) ( $assoc_args['backup'] ?? '' );
+
 		$manifest = $this->builder->build(
 			array(
-				'items' => $keys,
-				'php'   => (string) ( $assoc_args['php'] ?? '' ),
-				'user'  => get_current_user_id(),
+				'items'  => '' === $backup ? $keys : array(),
+				'php'    => (string) ( $assoc_args['php'] ?? '' ),
+				'user'   => get_current_user_id(),
+				'backup' => $backup,
 			),
 			$output,
 			static function ( array $progress ): void {
@@ -588,5 +604,46 @@ final class Command {
 			'retention_days'   => $all['retention_days'],
 		);
 		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), array( $row ), array_keys( $row ) );
+	}
+	/**
+	 * Lists the UpdraftPlus backup sets that can be rehearsed with `bundle --backup=<id>`.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - ids
+	 *   - count
+	 * ---
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function backups( array $args, array $assoc_args ): void {
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		$sets   = $this->restorer ? array_values( $this->restorer->sets() ) : array();
+		$rows   = array_map(
+			static function ( array $set ): array {
+				return array(
+					'id'      => $set['id'],
+					'date'    => $set['date'],
+					'size'    => size_format( $set['bytes'], 1 ),
+					'problem' => $set['problem'],
+				);
+			},
+			$sets
+		);
+		if ( 'ids' === $format ) {
+			\WP_CLI::line( implode( ' ', array_column( $rows, 'id' ) ) );
+			return;
+		}
+		\WP_CLI\Utils\format_items( $format, $rows, array( 'id', 'date', 'size', 'problem' ) );
 	}
 }

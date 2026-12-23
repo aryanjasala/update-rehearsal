@@ -114,7 +114,7 @@ final class Abilities implements Service {
 				'status'   => array( 'type' => 'string' ),
 				'kind'     => array(
 					'type' => 'string',
-					'enum' => array( 'update', 'add', 'remove' ),
+					'enum' => array( 'update', 'add', 'remove', 'restore' ),
 				),
 				'items'    => array( 'type' => 'array' ),
 				'php'      => array( 'type' => 'object' ),
@@ -141,7 +141,7 @@ final class Abilities implements Service {
 					),
 					'kind'    => array(
 						'type'        => 'string',
-						'enum'        => array( '', 'update', 'add', 'remove' ),
+						'enum'        => array( '', 'update', 'add', 'remove', 'restore' ),
 						'description' => 'update, add (a plugin tried on the copy first) or remove (a plugin deactivated or deleted on the copy).',
 					),
 					'limit'   => array(
