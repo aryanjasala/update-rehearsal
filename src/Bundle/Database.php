@@ -56,6 +56,13 @@ class Database {
 	private Settings $settings;
 
 	/**
+	 * IDs of the posts left out of the copy, read once per request.
+	 *
+	 * @var array<int,bool>|null
+	 */
+	private ?array $left_out = null;
+
+	/**
 	 * Sets up the exporter.
 	 *
 	 * @param Settings $settings Saved settings.
@@ -421,12 +428,35 @@ class Database {
 			case $wpdb->base_prefix . 'usermeta':
 				return 'session_tokens' !== ( $row['meta_key'] ?? '' ) && ! ( $this->settings->scrub_users() && Scrub::drops( $table, $row ) );
 			case $wpdb->prefix . 'posts':
-				return Rehearsals::POST_TYPE !== ( $row['post_type'] ?? '' );
+				return Rehearsals::POST_TYPE !== ( $row['post_type'] ?? '' ) && ! in_array( (string) ( $row['post_type'] ?? '' ), Limits::excluded_post_types(), true );
 			case $wpdb->prefix . 'postmeta':
-				return 0 !== strpos( (string) ( $row['meta_key'] ?? '' ), '_update_rehearsal_' );
+				return 0 !== strpos( (string) ( $row['meta_key'] ?? '' ), '_update_rehearsal_' ) && ! isset( $this->left_out()[ (int) ( $row['post_id'] ?? 0 ) ] );
 			default:
 				return true;
 		}
+	}
+
+	/**
+	 * IDs of the posts whose type stays out of the copy, so their meta goes with them.
+	 *
+	 * @return array<int,bool>
+	 */
+	private function left_out(): array {
+		global $wpdb;
+
+		if ( null === $this->left_out ) {
+			$this->left_out = array();
+			$types          = Limits::excluded_post_types();
+			if ( array() !== $types ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Export reads rows in batches; the placeholders are built from the type list.
+				$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type IN (' . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ')', array_merge( array( $wpdb->prefix . 'posts' ), $types ) ) );
+				foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+					$this->left_out[ (int) $id ] = true;
+				}
+			}
+		}
+
+		return $this->left_out;
 	}
 
 	/**

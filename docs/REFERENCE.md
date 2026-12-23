@@ -118,6 +118,7 @@ Under the message the screen lists the biggest tables that are not WordPress tab
 | `update_rehearsal_estimate_lifetime` | filter | `( int $seconds )`. How long the measured code size is kept. Default 1 day, at least 1 minute |
 | `update_rehearsal_date_format` | filter | `( string $format )`. PHP date format of rehearsal times on the screen, in the site's time zone. Default the site's date format and time format |
 | `update_rehearsal_excluded_options` | filter | `( string[] $patterns )`. Option names left out, as SQL LIKE patterns. Default transients and site transients. The plugin's own options always stay out |
+| `update_rehearsal_excluded_post_types` | filter | `( string[] $types )`. Post types left out of the copy with their meta, because each post is a person's message. Default `flamingo_inbound`, `flamingo_outbound` and `flamingo_contact` (Flamingo, for Contact Form 7). Return an empty array to copy them |
 | `update_rehearsal_rows_per_query` | filter | `( int $rows )`. Rows read per query while exporting. Default 500, between 10 and 10000 |
 | `update_rehearsal_step_seconds` | filter | `( int $seconds )`. How long one build request runs. Default 8, between 1 and 60 |
 | `update_rehearsal_bundle_lifetime` | filter | `( int $seconds )`. How long bundle files stay before the clean-up removes them. Default 1 hour |
