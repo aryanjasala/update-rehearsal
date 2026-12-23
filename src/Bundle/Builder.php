@@ -206,6 +206,8 @@ class Builder {
 		$this->save( $job );
 
 		if ( 'browser' === $context ) {
+			Ledger::note( $id, $user, $items, $php );
+
 			/**
 			 * Fires when someone starts a rehearsal and its bundle starts building.
 			 *

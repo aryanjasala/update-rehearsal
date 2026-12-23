@@ -7,6 +7,8 @@
 
 namespace AryanX\Axle\UpdateRehearsal;
 
+use AryanX\Axle\UpdateRehearsal\Bundle\Ledger;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -57,7 +59,9 @@ class Rehearsals implements Service {
 	 */
 	public function save( array $report, int $user_id ) {
 		$report = Report::sanitize( $report );
-		$id     = wp_insert_post(
+		// Only a report that matches a bundle this site built for this person counts as a verdict.
+		$report['verified'] = Ledger::proves( $report, $user_id );
+		$id                 = wp_insert_post(
 			array(
 				'post_type'   => self::POST_TYPE,
 				'post_status' => 'publish',
@@ -75,7 +79,9 @@ class Rehearsals implements Service {
 		update_post_meta( $id, self::KIND_META, $report['kind'] );
 
 		if ( 'finished' === $report['status'] ) {
-			$this->remember( $id, $report );
+			if ( $report['verified'] ) {
+				$this->remember( $id, $report );
+			}
 
 			/**
 			 * Fires after a rehearsal finished and its report was stored.
@@ -274,20 +280,23 @@ class Rehearsals implements Service {
 	 *
 	 * @param string $key Update key, e.g. plugin:akismet/akismet.php.
 	 * @param string $to  The version on offer now. A rehearsal of another version does not count.
-	 * @return array{id: int, verdict: string, time: int, to: string}|null
+	 * @return array{id: int, verdict: string, time: int, to: string, user: string}|null
 	 */
 	public function latest( string $key, string $to = '' ): ?array {
 		$latest = get_option( self::LATEST_OPTION, array() );
 		$entry  = is_array( $latest ) && isset( $latest[ $key ] ) && is_array( $latest[ $key ] ) ? $latest[ $key ] : null;
-		if ( ! $entry || ( '' !== $to && (string) ( $entry['to'] ?? '' ) !== $to ) || ! get_post( (int) $entry['id'] ) ) {
+		$post   = $entry ? get_post( (int) $entry['id'] ) : null;
+		if ( ! $entry || ( '' !== $to && (string) ( $entry['to'] ?? '' ) !== $to ) || ! $post ) {
 			return null;
 		}
+		$user = get_userdata( (int) $post->post_author );
 
 		return array(
 			'id'      => (int) $entry['id'],
 			'verdict' => (string) $entry['verdict'],
 			'time'    => (int) $entry['time'],
 			'to'      => (string) $entry['to'],
+			'user'    => $user ? (string) $user->user_login : '',
 		);
 	}
 
