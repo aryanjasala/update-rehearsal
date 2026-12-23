@@ -1,6 +1,6 @@
 # Reference
 
-## Rehearsal steps
+## How a rehearsal runs
 
 | Step | Where | What happens |
 | --- | --- | --- |
@@ -76,10 +76,10 @@ A page whose status changed says so in the Changes column, such as "Page broke: 
 
 The limit counts what your browser downloads: the zipped parts, not the files on disk. Code and SQL shrink to about a quarter once zipped, images and fonts hardly at all.
 
-- The estimate on the Rehearse tab adds the tables copied in full and the plugin and theme code, each times how much of it is left once zipped (`update_rehearsal_pack_ratios`). It runs a little high on purpose.
-- The build adds up the real size of each zipped part and stops as soon as the total passes the limit.
-- Measuring the code reads the size of every file, which takes seconds on a site with tens of thousands of them. So it happens once, after the screen loads ("Estimating the size of the copy..."), and the result is kept in the `update_rehearsal_code_size` transient for a day (`update_rehearsal_estimate_lifetime`). Installing, updating, turning on or off or deleting a plugin or theme forgets it, and so does saving the settings. "Measure again" on the screen, or `wp update-rehearsal estimate --fresh`, reads the files again. Site Health only reads the stored size.
-- Left out: inactive plugins (unless "Copy inactive plugins too" is on), and development leftovers (`update_rehearsal_skipped_paths`): `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store`, `*.zip`, `error_log`, `*.log`, `.env*`, `*.sql`, `*.bak`, `*.sqlite`, `wp-config*.php` and `.htpasswd` wherever they are, and `/tests` and `/test` at the top of a plugin or theme. A symbolic link that leads outside the plugin or theme folder is not followed. Composer packages a plugin or theme installed for development only, the `dev-package-names` in its `vendor/composer/installed.json`, stay out too, except the files its autoloader loads at start (`update_rehearsal_skip_dev_packages`).
+- **The estimate** on the Rehearse tab adds the tables copied in full and the plugin and theme code, each times how much of it is left once zipped (`update_rehearsal_pack_ratios`). It runs a little high on purpose.
+- **The build** adds up the real size of each zipped part and stops as soon as the total passes the limit.
+- **Measuring the code** reads the size of every file, which takes seconds on a site with tens of thousands of them. So it happens once, after the screen loads ("Estimating the size of the copy..."), and the result is kept in the `update_rehearsal_code_size` transient for a day (`update_rehearsal_estimate_lifetime`). Installing, updating, turning on or off or deleting a plugin or theme forgets it, and so does saving the settings. "Measure again" on the screen, or `wp update-rehearsal estimate --fresh`, reads the files again. Site Health only reads the stored size.
+- **What stays out**: inactive plugins (unless "Copy inactive plugins too" is on), and development leftovers (`update_rehearsal_skipped_paths`): `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store`, `*.zip`, `error_log`, `*.log`, `.env*`, `*.sql`, `*.bak`, `*.sqlite`, `wp-config*.php` and `.htpasswd` wherever they are, and `/tests` and `/test` at the top of a plugin or theme. A symbolic link that leads outside the plugin or theme folder is not followed. Composer packages a plugin or theme installed for development only, the `dev-package-names` in its `vendor/composer/installed.json`, stay out too, except the files its autoloader loads at start (`update_rehearsal_skip_dev_packages`).
 
 Over the limit, the message names what makes the copy big: the biggest plugin and theme folders when code is most of it, the biggest tables when the database is.
 
@@ -113,7 +113,7 @@ Under the message the screen lists the biggest tables that are not WordPress tab
 | `update_rehearsal_rows_per_query` | filter | `( int $rows )`. Rows read per query while exporting. Default 500, between 10 and 10000 |
 | `update_rehearsal_step_seconds` | filter | `( int $seconds )`. How long one build request runs. Default 8, between 1 and 60 |
 | `update_rehearsal_bundle_lifetime` | filter | `( int $seconds )`. How long bundle files stay before the clean-up removes them. Default 1 hour |
-| `update_rehearsal_work_dir` | filter | `( string $dir )`. Where bundles are built. Default `update-rehearsal/` in the system temp folder |
+| `update_rehearsal_work_dir` | filter | `( string $dir )`. Where bundles are built. Default `update-rehearsal/` in the uploads folder. A folder inside the WordPress folder or wp-content, other than uploads, is ignored |
 | `update_rehearsal_retention_days` | filter | `( int $days )`. How long reports are kept. Default 90, or the setting |
 | `update_rehearsal_over_limit_message` | filter | `( string $message, array $estimate )`. What people read when the site is over the cap. `$estimate` has the sizes on disk and zipped, the biggest tables (`biggest`) and folders (`folders`) |
 | `update_rehearsal_can_rehearse_item` | filter | `( bool $allowed, array $item, int $user_id )`. Whether a person may rehearse one item. Default: they could do it for real (`install_plugins`, `deactivate_plugin` for that plugin, `delete_plugins`) |
@@ -286,7 +286,7 @@ Uninstalling deletes the reports, the options, the user meta, the job and the wo
 
 ## Privacy
 
-### Kept and replaced in the copy
+### What the copy keeps and replaces
 
 The same rules run for the copy in the browser and for `wp update-rehearsal bundle` (a zip that may end up as a CI artifact). They apply while "Replace user email addresses and password hashes" is on, or `update_rehearsal_scrub_users` is true. Turning it off copies everything as it is.
 

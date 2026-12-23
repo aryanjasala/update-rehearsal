@@ -254,6 +254,22 @@ final class ServicesTest extends PluginTestCase {
 		$this->assertStringContainsString( 'update_rehearsal_work_dir', $result['description'] );
 	}
 
+	public function test_site_health_warns_when_the_work_folder_is_on_a_server_that_ignores_htaccess(): void {
+		global $is_apache, $is_IIS;
+		$is_apache = false;
+		$is_IIS    = false;
+		Functions\when( 'wp_upload_dir' )->justReturn( array( 'basedir' => WP_CONTENT_DIR . '/uploads' ) );
+		Functions\when( 'wp_mkdir_p' )->justReturn( true );
+		Functions\when( 'wp_is_writable' )->justReturn( true );
+
+		$result = ( new SiteHealth( $this->estimate() ) )->run();
+		$this->assertSame( 'recommended', $result['status'] );
+		$this->assertStringContainsString( 'update_rehearsal_work_dir', $result['description'] );
+
+		$is_apache = true;
+		$this->assertNotSame( 'recommended', ( new SiteHealth( $this->estimate() ) )->run()['status'] );
+	}
+
 	public function test_site_health_only_on_the_main_site(): void {
 		Functions\when( 'is_main_site' )->justReturn( false );
 		$this->assertSame( array(), ( new SiteHealth( $this->estimate() ) )->add_test( array() ) );
