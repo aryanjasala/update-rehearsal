@@ -78,7 +78,7 @@ The copy sends no email, runs no scheduled tasks and makes no outgoing requests.
 
 = Size limit =
 
-A copy is capped at 100 MB once zipped, which is what your browser downloads. Code and SQL shrink to about a quarter when zipped, so most sites are far under it. The Rehearse tab shows the size first. Measuring reads every plugin and theme file once, so the size is remembered until plugins or themes change. A site over the limit cannot start a rehearsal, and the message names what makes it big: the plugin and theme folders, or the tables. For the tables, the screen lists the biggest ones, says what leaving each out hides (sessions, logs, analytics counters, job queues), and lets you tick the ones to copy without their rows.
+A copy is capped at 100 MB once zipped, which is what your browser downloads. Code and SQL shrink to about a quarter when zipped, so most sites are far under it. The Rehearse tab shows the size first, and names the biggest file left out of the copy. Measuring reads every plugin and theme file once, so the size is remembered until plugins or themes change. A site over the limit cannot start a rehearsal, and the message names what makes it big: the plugin and theme folders, or the tables. For the tables, the screen lists the biggest ones, says what leaving each out hides (sessions, logs, analytics counters, job queues), and lets you tick the ones to copy without their rows.
 
 = For AI agents =
 

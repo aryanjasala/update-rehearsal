@@ -152,6 +152,9 @@ final class Command {
 			} else {
 				\WP_CLI::log( $line );
 			}
+			if ( ! empty( $estimate['skipped_file'] ) ) {
+				\WP_CLI::log( sprintf( 'Biggest file left out: %s (%s).', $estimate['skipped_file']['name'], size_format( $estimate['skipped_file']['bytes'], 1 ) ) );
+			}
 		}
 	}
 
