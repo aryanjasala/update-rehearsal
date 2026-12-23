@@ -91,7 +91,7 @@ Not covered: encrypted backups, multisite, more than one database, WordPress cor
 
 ## Size of the copy
 
-The limit counts what your browser downloads: the zipped parts, not the files on disk. Code and SQL shrink to about a quarter once zipped, images and fonts hardly at all.
+The limit counts what your browser downloads: the zipped parts, not the files on disk. Code and SQL shrink to about a quarter once zipped, images and fonts hardly at all. The estimate also names the biggest file a skip rule left out (skipped folders such as `node_modules` are not read).
 
 - **The estimate** on the Rehearse tab adds the tables copied in full and the plugin and theme code, each times how much of it is left once zipped (`update_rehearsal_pack_ratios`). It runs a little high on purpose.
 - **The build** adds up the real size of each zipped part and stops as soon as the total passes the limit.
