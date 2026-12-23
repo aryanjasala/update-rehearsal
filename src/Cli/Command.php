@@ -12,6 +12,7 @@ use AryanX\Axle\UpdateRehearsal\Bundle\Estimate;
 use AryanX\Axle\UpdateRehearsal\Checks;
 use AryanX\Axle\UpdateRehearsal\Rehearsals;
 use AryanX\Axle\UpdateRehearsal\Restore\Restorer;
+use AryanX\Axle\UpdateRehearsal\Queue;
 use AryanX\Axle\UpdateRehearsal\Settings;
 use AryanX\Axle\UpdateRehearsal\Updates;
 use AryanX\Axle\UpdateRehearsal\Watcher;
@@ -27,6 +28,13 @@ defined( 'ABSPATH' ) || exit;
  * @wp-playground/cli instead, for CI.
  */
 final class Command {
+
+	/**
+	 * Rehearsal queue.
+	 *
+	 * @var Queue|null
+	 */
+	private ?Queue $queue;
 
 	/**
 	 * Saved settings.
@@ -79,8 +87,10 @@ final class Command {
 	 * @param Updates    $updates    Pending updates.
 	 * @param Rehearsals $rehearsals Stored reports.
 	 * @param Restorer   $restorer   Backup sets.
+	 * @param Queue|null $queue      Rehearsal queue.
 	 */
-	public function __construct( Settings $settings, Estimate $estimate, Builder $builder, Updates $updates, Rehearsals $rehearsals, ?Restorer $restorer = null ) {
+	public function __construct( Settings $settings, Estimate $estimate, Builder $builder, Updates $updates, Rehearsals $rehearsals, ?Restorer $restorer = null, ?Queue $queue = null ) {
+		$this->queue      = $queue;
 		$this->restorer   = $restorer;
 		$this->settings   = $settings;
 		$this->estimate   = $estimate;
@@ -548,6 +558,9 @@ final class Command {
 	 * [--retention-days=<n>]
 	 * : Days reports are kept.
 	 *
+	 * [--queue-updates=<on|off>]
+	 * : Queue new updates, to start when someone next opens Update Rehearsal.
+	 *
 	 * [--format=<format>]
 	 * : table, json or yaml.
 	 * ---
@@ -566,6 +579,7 @@ final class Command {
 		foreach ( array(
 			'scrub-users'      => 'scrub_users',
 			'inactive-plugins' => 'include_inactive',
+			'queue-updates'    => 'queue_updates',
 		) as $flag => $key ) {
 			if ( isset( $assoc_args[ $flag ] ) ) {
 				$changes[ $key ] = in_array( strtolower( (string) $assoc_args[ $flag ] ), array( 'on', '1', 'yes', 'true' ), true );
@@ -605,9 +619,43 @@ final class Command {
 			'steps'            => implode( ';', $all['check_steps'] ),
 			'extra_urls'       => implode( ',', $all['extra_urls'] ),
 			'retention_days'   => $all['retention_days'],
+			'queue_updates'    => $all['queue_updates'] ? 'on' : 'off',
 		);
 		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), array( $row ), array_keys( $row ) );
 	}
+	/**
+	 * Lists or cancels the rehearsal queued for the next visit to Update Rehearsal.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--cancel]
+	 * : Cancel everything queued.
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function queue( array $args, array $assoc_args ): void {
+		if ( ! empty( $assoc_args['cancel'] ) ) {
+			$removed = $this->queue ? $this->queue->cancel() : array();
+			\WP_CLI::success( sprintf( '%d queued updates cancelled.', count( $removed ) ) );
+			return;
+		}
+		$items = $this->queue ? $this->queue->items() : array();
+		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $items, array( 'key', 'name', 'to' ) );
+	}
+
 	/**
 	 * Lists the UpdraftPlus backup sets that can be rehearsed with `bundle --backup=<id>`.
 	 *

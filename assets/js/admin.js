@@ -2627,6 +2627,136 @@
 	}
 
 	/**
+	 * Offers the queued rehearsal and starts it after a countdown, unless the person
+	 * cancels, changes the choice, or the device or size calls for a click.
+	 *
+	 * @param {HTMLElement} start    The Start button.
+	 * @param {boolean}     lowOnMem Whether to wait for a click.
+	 */
+	function offerQueue( start, lowOnMem ) {
+		const setup = document.getElementById( 'urh-setup' );
+		const queue = config.queue || [];
+		if ( ! setup || ! queue.length ) {
+			return;
+		}
+		const keys = queue.map( ( item ) => item.key );
+		const card = document.createElement( 'section' );
+		card.className = 'axle-card urh-queue';
+		const add = ( tag, className, text ) => {
+			const node = document.createElement( tag );
+			node.className = className;
+			node.textContent = text;
+			card.appendChild( node );
+			return node;
+		};
+		add( 'h2', 'axle-card__title', __( 'Queued rehearsal', 'update-rehearsal' ) );
+		add( 'p', '', queue.map( ( item ) => item.name + ' ' + item.to ).join( ', ' ) );
+		const status = add( 'p', 'urh-queue-status', '' );
+		const row = add( 'p', 'urh-queue-actions', '' );
+		const button = ( text, className ) => {
+			const node = document.createElement( 'button' );
+			node.type = 'button';
+			node.className = className;
+			node.textContent = text;
+			row.appendChild( node );
+			row.appendChild( document.createTextNode( ' ' ) );
+			return node;
+		};
+		const now = button( __( 'Start now', 'update-rehearsal' ), 'button button-primary urh-queue-now' );
+		const cancel = button( __( 'Cancel queued rehearsal', 'update-rehearsal' ), 'button urh-queue-cancel' );
+		setup.parentNode.insertBefore( card, setup );
+
+		let left = config.queueDelay || 10;
+		let timer = null;
+		const hold = ( text ) => {
+			window.clearInterval( timer );
+			timer = null;
+			status.textContent = text;
+		};
+		const change = ( action ) => apiFetch( { path: config.rest + '/queue', method: 'POST', data: { action, keys } } );
+		const fits = () => {
+			const box = document.querySelector( '.urh-estimate' );
+			return box ? box.getAttribute( 'data-state' ) : 'ok';
+		};
+		const go = () => {
+			if ( fits() !== 'ok' ) {
+				return;
+			}
+			hold( __( 'Starting…', 'update-rehearsal' ) );
+			now.disabled = true;
+			cancel.disabled = true;
+			change( 'start' ).then( ( answer ) => {
+				card.remove();
+				const taken = ( answer && answer.keys ) || [];
+				const kind = document.querySelector( 'input[name="urh_kind"][value="update"]' );
+				if ( ! taken.length || ! kind ) {
+					speak( __( 'The rehearsal is no longer queued.', 'update-rehearsal' ) );
+					return;
+				}
+				kind.checked = true;
+				document.querySelectorAll( 'input[name="urh_items[]"]' ).forEach( ( box ) => {
+					box.checked = taken.indexOf( box.value ) !== -1;
+				} );
+				const php = document.getElementById( 'urh-php' );
+				if ( php ) {
+					php.value = '';
+				}
+				showKind();
+				run( selection() );
+			} ).catch( ( error ) => {
+				now.disabled = false;
+				cancel.disabled = false;
+				status.textContent = ( error && error.message ) || __( 'The queued rehearsal could not be started.', 'update-rehearsal' );
+			} );
+		};
+		const tick = () => {
+			if ( fits() === 'pending' ) {
+				status.textContent = __( 'It starts once the size of the copy is known.', 'update-rehearsal' );
+				return;
+			}
+			if ( fits() === 'over' ) {
+				hold( __( 'It cannot start: the copy is over the size limit. It stays queued.', 'update-rehearsal' ) );
+				return;
+			}
+			if ( left <= 0 ) {
+				go();
+				return;
+			}
+			/* translators: %d: seconds. */
+			status.textContent = sprintf( _n( 'Starts in %d second.', 'Starts in %d seconds.', left, 'update-rehearsal' ), left );
+			left -= 1;
+		};
+
+		now.addEventListener( 'click', go );
+		cancel.addEventListener( 'click', () => {
+			hold( __( 'Cancelling…', 'update-rehearsal' ) );
+			change( 'cancel' ).then( () => {
+				card.remove();
+				speak( __( 'The queued rehearsal was cancelled.', 'update-rehearsal' ) );
+			} ).catch( ( error ) => {
+				status.textContent = ( error && error.message ) || __( 'The queued rehearsal could not be cancelled.', 'update-rehearsal' );
+			} );
+		} );
+		setup.addEventListener( 'change', () => {
+			if ( timer ) {
+				hold( __( 'Not starting by itself, since you are choosing something else. It stays queued.', 'update-rehearsal' ) );
+			}
+		} );
+		start.addEventListener( 'click', () => {
+			hold( '' );
+			card.remove();
+		} );
+
+		speak( __( 'A rehearsal is queued. You can start or cancel it.', 'update-rehearsal' ) );
+		if ( lowOnMem ) {
+			status.textContent = __( 'This device looks small for it, so it waits for you to press Start now.', 'update-rehearsal' );
+			return;
+		}
+		timer = window.setInterval( tick, 1000 );
+		tick();
+	}
+
+	/**
 	 * Sets the screen up: the kind, the panes, the size box and Start.
 	 */
 	function init() {
@@ -2716,7 +2846,8 @@
 		const memory = Number( navigator.deviceMemory || 0 );
 		const small = ( memory > 0 && memory <= 4 ) || ( window.matchMedia && window.matchMedia( '(max-width: 782px)' ).matches ) || ( navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2 );
 		const note = document.getElementById( 'urh-memory-note' );
-		if ( note && hooks().applyFilters( 'updateRehearsal.lowMemory', small, { memory } ) ) {
+		const lowOnMemory = hooks().applyFilters( 'updateRehearsal.lowMemory', small, { memory } );
+		if ( note && lowOnMemory ) {
 			note.hidden = false;
 		}
 
@@ -2726,6 +2857,7 @@
 			loadEstimate( false );
 		}
 		start.addEventListener( 'click', () => run( selection() ) );
+		offerQueue( start, lowOnMemory );
 	}
 
 	window.updateRehearsal = { config, testUrls, run, renderReport, selection, loadEstimate, search, choose };

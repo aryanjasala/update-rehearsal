@@ -73,7 +73,7 @@ final class RestControllerTest extends PluginTestCase {
 		$controller->routes();
 
 		$this->assertSame(
-			array( '/estimate', '/plugins/search', '/skip-tables', '/bundles', '/bundles/(?P<id>[a-f0-9]{32})/step', '/bundles/(?P<id>[a-f0-9]{32})', '/bundles/(?P<id>[a-f0-9]{32})/file', '/rehearsals', '/rehearsals/(?P<id>\d+)' ),
+			array( '/estimate', '/plugins/search', '/queue', '/skip-tables', '/bundles', '/bundles/(?P<id>[a-f0-9]{32})/step', '/bundles/(?P<id>[a-f0-9]{32})', '/bundles/(?P<id>[a-f0-9]{32})/file', '/rehearsals', '/rehearsals/(?P<id>\d+)' ),
 			array_keys( $routes )
 		);
 		foreach ( $routes as $route => $args ) {

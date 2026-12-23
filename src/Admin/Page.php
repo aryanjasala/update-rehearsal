@@ -11,6 +11,7 @@ use AryanX\Axle\UpdateRehearsal\Bundle\Estimate;
 use AryanX\Axle\UpdateRehearsal\Bundle\Scripts;
 use AryanX\Axle\UpdateRehearsal\Checks;
 use AryanX\Axle\UpdateRehearsal\Limits;
+use AryanX\Axle\UpdateRehearsal\Queue;
 use AryanX\Axle\UpdateRehearsal\Operations;
 use AryanX\Axle\UpdateRehearsal\Rehearsals;
 use AryanX\Axle\UpdateRehearsal\Restore\Restorer;
@@ -114,6 +115,13 @@ final class Page implements Service {
 	private ?Restorer $restorer;
 
 	/**
+	 * Rehearsal queue.
+	 *
+	 * @var Queue|null
+	 */
+	private ?Queue $queue;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Settings   $settings   Saved settings.
@@ -122,8 +130,10 @@ final class Page implements Service {
 	 * @param Rehearsals $rehearsals Stored reports.
 	 * @param TestUrls   $urls       Pages to check.
 	 * @param Restorer   $restorer   Backup sets.
+	 * @param Queue      $queue      Rehearsal queue.
 	 */
-	public function __construct( Settings $settings, Updates $updates, Estimate $estimate, Rehearsals $rehearsals, TestUrls $urls, ?Restorer $restorer = null ) {
+	public function __construct( Settings $settings, Updates $updates, Estimate $estimate, Rehearsals $rehearsals, TestUrls $urls, ?Restorer $restorer = null, ?Queue $queue = null ) {
+		$this->queue      = $queue;
 		$this->restorer   = $restorer;
 		$this->settings   = $settings;
 		$this->updates    = $updates;
@@ -172,7 +182,7 @@ final class Page implements Service {
 					'id'      => 'overview',
 					'title'   => __( 'Overview', 'update-rehearsal' ),
 					'content' => '<p>' . esc_html__( 'Update Rehearsal makes a disposable copy of this site in your browser and tries a change on the copy first. Nothing on this site changes. When it is done you get a verdict: green, amber or red.', 'update-rehearsal' ) . '</p>'
-						. '<p>' . esc_html__( 'The copy runs in WordPress Playground. The page loads it from playground.wordpress.net only when you press Start rehearsal.', 'update-rehearsal' ) . '</p>',
+						. '<p>' . esc_html__( 'The copy runs in WordPress Playground. The page loads it from playground.wordpress.net only when you press Start rehearsal, or when a rehearsal you turned on queueing for starts.', 'update-rehearsal' ) . '</p>',
 				),
 				array(
 					'id'      => 'updates',
@@ -282,6 +292,8 @@ final class Page implements Service {
 			'assetLimit'     => Limits::asset_limit(),
 			'bisectRuns'     => Limits::bisect_runs(),
 			'preselect'      => $this->preselect(),
+			'queue'          => $this->queue_for_screen(),
+			'queueDelay'     => Queue::delay_seconds(),
 			'testUrls'       => $this->pages(),
 			'checks'         => Checks::offer(),
 			'beaconUrl'      => add_query_arg( array( '_wpnonce' => wp_create_nonce( 'wp_rest' ) ), rest_url( Controller::NAMESPACE . '/rehearsals' ) ),
@@ -290,6 +302,25 @@ final class Page implements Service {
 			'consts'         => Scripts::debug_consts(),
 			'report'         => $report ? $this->rehearsals->for_screen( $report ) : null,
 		);
+	}
+
+	/**
+	 * The queued rehearsal to start, on a plain visit to the Rehearse tab only. A link
+	 * that asks for a report, a run again or a chosen item keeps that and nothing else.
+	 *
+	 * @return array[]
+	 */
+	private function queue_for_screen(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Reads which view was asked for.
+		foreach ( array( 'rehearsal', 'rerun', 'rehearse', 'kind', 'plugin' ) as $asked ) {
+			if ( isset( $_GET[ $asked ] ) ) {
+				return array();
+			}
+		}
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'rehearse';
+		// phpcs:enable
+
+		return $this->queue && 'rehearse' === $tab ? $this->queue->items() : array();
 	}
 
 	/**
@@ -1219,6 +1250,13 @@ final class Page implements Service {
 					</td>
 				</tr>
 				<tr>
+					<th scope="row"><?php esc_html_e( 'New updates', 'update-rehearsal' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="queue_updates" value="1" <?php checked( $settings['queue_updates'] ); ?>> <?php esc_html_e( 'Queue a rehearsal of updates that were not rehearsed yet', 'update-rehearsal' ); ?></label>
+						<p class="description"><?php esc_html_e( 'A queued rehearsal starts when someone next opens Update Rehearsal, after a short countdown, and loads WordPress Playground from playground.wordpress.net. It can be cancelled there or on Dashboard > Updates. It starts nowhere else.', 'update-rehearsal' ); ?></p>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><?php esc_html_e( 'Plugins in the copy', 'update-rehearsal' ); ?></th>
 					<td>
 						<label><input type="checkbox" name="include_inactive" value="1" <?php checked( $settings['include_inactive'] ); ?>> <?php esc_html_e( 'Copy inactive plugins too', 'update-rehearsal' ); ?></label>
@@ -1316,6 +1354,7 @@ final class Page implements Service {
 			array(
 				'scrub_users'      => ! empty( $_POST['scrub_users'] ),
 				'include_inactive' => ! empty( $_POST['include_inactive'] ),
+				'queue_updates'    => ! empty( $_POST['queue_updates'] ),
 				'include_tables'   => Settings::table_names( isset( $_POST['include_tables'] ) ? (array) wp_unslash( $_POST['include_tables'] ) : array() ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned by table_names().
 				'skip_tables'      => Settings::table_names( isset( $_POST['skip_tables'] ) ? (array) wp_unslash( $_POST['skip_tables'] ) : array() ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned by table_names().
 				'role_checks'      => ! empty( $_POST['role_checks'] ),

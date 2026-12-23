@@ -123,6 +123,13 @@ Restoring a backup adds `update_rehearsal_updraft_dir`, `update_rehearsal_restor
 | `update_rehearsal_playground_remote_url` | filter | `( string $url )`. The `remote.html` to boot, for a self-hosted Playground. Default `https://playground.wordpress.net/remote.html` |
 | `update_rehearsal_php_versions` | filter | `( array $versions )`. PHP versions offered for the copy. Default 7.4 to 8.5 |
 | `update_rehearsal_not_covered` | filter | `( array $notes, array $job )`. What the report says the copy could not run or test. Each note has `id`, `label` and `detail`. Default: outgoing requests, email, scheduled tasks, drop-ins left out and tables copied without rows |
+| `update_rehearsal_queue_updates` | filter | `( bool $queue )`. Queue new updates for the next visit to the screen. Default false, or the setting |
+| `update_rehearsal_queue_delay_seconds` | filter | `( int $seconds )`. Countdown before a queued rehearsal starts. Default 10, between 5 and 120 |
+| `update_rehearsal_queue_items` | filter | `( array $items )`. The queued updates (key, name, to). Items can be left out, not added |
+| `update_rehearsal_queued` | action | `( array $update )`. An update was put in the queue |
+| `update_rehearsal_queue_started` | action | `( string[] $keys )`. A queued rehearsal started |
+| `update_rehearsal_queue_cancelled` | action | `( string[] $keys )`. Queued rehearsals were cancelled |
+| `update_rehearsal_update_marks` | filter | `( array $marks )`. The marks on Dashboard > Updates |
 | `update_rehearsal_warn_after_days` | filter | `( int $days )`. Days an update can wait for a rehearsal before Site Health and the screen warn. Default 3, 0 turns it off |
 | `update_rehearsal_update_seen` | action | `( array $item )`. An update of a new version showed up on the site for the first time |
 | `update_rehearsal_bisect_runs` | filter | `( int $runs )`. Most extra copies the search for the breaking update may start. Default 8, 0 turns it off, at most 20 |
@@ -249,6 +256,7 @@ wp update-rehearsal updates [--format=table|csv|json|yaml|count]
 wp update-rehearsal search <term> [--format=table|csv|json|yaml|ids]
 wp update-rehearsal bundle [--output=<file>] [--updates=all|none|<keys>] [--add=<slugs>] [--remove=<plugins>] [--delete=<plugins>] [--backup=<id>] [--php=<version>]
 wp update-rehearsal backups [--format=table|csv|json|yaml|ids|count]
+wp update-rehearsal queue [--cancel] [--format=table|csv|json|yaml|count]
 wp update-rehearsal checks [--user=<user>] [--format=table|csv|json|yaml|count]
 wp update-rehearsal list [--verdict=<verdict>] [--kind=<kind>] [--per-page=<n>] [--page=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|ids|count]
 wp update-rehearsal show <id> [--format=table|json|yaml]
@@ -277,6 +285,7 @@ Everything under `update-rehearsal/v1` needs the rehearsal capability on the mai
 | --- | --- |
 | `GET /estimate` | The size estimate |
 | `GET /plugins/search?q=<words>` | Searches WordPress.org for a plugin to add. Needs `install_plugins` too |
+| `POST /queue` | Starts or cancels the queued rehearsal. Body: `action` (`start` or `cancel`), `keys` (empty means all) |
 | `POST /skip-tables` | Leaves tables out of the copy, or copies them again, and returns the new size. Body: `add`, `remove` (table names). Only tables that exist and are not WordPress core tables count |
 | `POST /bundles` | Starts a bundle. Body: `items` (update keys, `install:<slug>`, `deactivate:<file>` or `delete:<file>`), `php`. 413 when the site is over the cap, 403 for an item the person may not do for real, 400 for mixed kinds |
 | `POST /bundles/<id>/step` | Runs the next build step and returns the progress |

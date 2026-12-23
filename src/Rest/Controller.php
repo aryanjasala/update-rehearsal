@@ -14,6 +14,7 @@ use AryanX\Axle\UpdateRehearsal\Bundle\Files;
 use AryanX\Axle\UpdateRehearsal\Rehearsals;
 use AryanX\Axle\UpdateRehearsal\Service;
 use AryanX\Axle\UpdateRehearsal\Settings;
+use AryanX\Axle\UpdateRehearsal\Queue;
 use AryanX\Axle\UpdateRehearsal\Updates;
 
 defined( 'ABSPATH' ) || exit;
@@ -49,6 +50,13 @@ final class Controller implements Service {
 	private Rehearsals $rehearsals;
 
 	/**
+	 * Rehearsal queue.
+	 *
+	 * @var Queue|null
+	 */
+	private ?Queue $queue;
+
+	/**
 	 * Saved settings.
 	 *
 	 * @var Settings
@@ -70,8 +78,10 @@ final class Controller implements Service {
 	 * @param Rehearsals $rehearsals Stored reports.
 	 * @param Settings   $settings   Saved settings.
 	 * @param Updates    $updates    Pending updates, adds and removals.
+	 * @param Queue      $queue      Rehearsal queue.
 	 */
-	public function __construct( Builder $builder, Estimate $estimate, Rehearsals $rehearsals, Settings $settings, Updates $updates ) {
+	public function __construct( Builder $builder, Estimate $estimate, Rehearsals $rehearsals, Settings $settings, Updates $updates, ?Queue $queue = null ) {
+		$this->queue      = $queue;
 		$this->builder    = $builder;
 		$this->estimate   = $estimate;
 		$this->rehearsals = $rehearsals;
@@ -120,6 +130,27 @@ final class Controller implements Service {
 						'type'              => 'string',
 						'required'          => true,
 						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/queue',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'change_queue' ),
+				'permission_callback' => $can,
+				'args'                => array(
+					'action' => array(
+						'type'     => 'string',
+						'required' => true,
+						'enum'     => array( 'start', 'cancel' ),
+					),
+					'keys'   => array(
+						'type'    => 'array',
+						'items'   => array( 'type' => 'string' ),
+						'default' => array(),
 					),
 				),
 			)
@@ -252,6 +283,22 @@ final class Controller implements Service {
 				'permission_callback' => $can,
 			)
 		);
+	}
+
+	/**
+	 * Starts or cancels the queued rehearsal.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function change_queue( $request ) {
+		$keys    = array_map( 'strval', (array) $request->get_param( 'keys' ) );
+		$removed = array();
+		if ( $this->queue ) {
+			$removed = 'cancel' === $request->get_param( 'action' ) ? $this->queue->cancel( $keys ) : $this->queue->start( $keys );
+		}
+
+		return rest_ensure_response( array( 'keys' => $removed ) );
 	}
 
 	/**

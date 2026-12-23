@@ -25,12 +25,13 @@ final class Settings {
 		'role_checks'      => false,
 		'check_steps'      => array(),
 		'retention_days'   => 90,
+		'queue_updates'    => false,
 	);
 
 	/**
 	 * All settings, with defaults filled in.
 	 *
-	 * @return array{scrub_users: bool, include_inactive: bool, include_tables: string[], skip_tables: string[], extra_urls: string[], role_checks: bool, check_steps: string[], retention_days: int}
+	 * @return array{scrub_users: bool, include_inactive: bool, include_tables: string[], skip_tables: string[], extra_urls: string[], role_checks: bool, check_steps: string[], retention_days: int, queue_updates: bool}
 	 */
 	public function all(): array {
 		$saved = get_option( self::OPTION, array() );
@@ -45,6 +46,7 @@ final class Settings {
 			'role_checks'      => (bool) $all['role_checks'],
 			'check_steps'      => self::steps( (array) $all['check_steps'] ),
 			'retention_days'   => max( 1, min( 3650, (int) $all['retention_days'] ) ),
+			'queue_updates'    => (bool) $all['queue_updates'],
 		);
 	}
 
@@ -123,6 +125,21 @@ final class Settings {
 		 * @param bool $include Default false, or the setting.
 		 */
 		return (bool) apply_filters( 'update_rehearsal_include_inactive_plugins', $this->get( 'include_inactive' ) );
+	}
+
+	/**
+	 * Whether new updates are queued for the next visit to the Update Rehearsal screen.
+	 *
+	 * @return bool
+	 */
+	public function queue_updates(): bool {
+		/**
+		 * Filters whether new updates are queued, to start when someone next opens
+		 * Update Rehearsal.
+		 *
+		 * @param bool $queue Default false, or the setting.
+		 */
+		return (bool) apply_filters( 'update_rehearsal_queue_updates', $this->get( 'queue_updates' ) );
 	}
 
 	/**
