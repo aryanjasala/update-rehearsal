@@ -11,7 +11,7 @@ const rehearsals = () => JSON.parse( wp( 'update-rehearsal', 'list', '--format=j
 const show = ( id ) => JSON.parse( wp( 'update-rehearsal', 'show', String( id ), '--format=json' ) );
 const updates = () => JSON.parse( wp( 'update-rehearsal', 'updates', '--format=json' ) );
 const resetRehearsals = () => {
-	wpEval( "foreach ( get_posts( array( 'post_type' => 'upd_rehearsal', 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ) ) as $id ) { wp_delete_post( $id, true ); } delete_option( 'update_rehearsal_latest' ); delete_option( 'update_rehearsal_settings' ); delete_option( 'urh_e2e_cap' ); delete_option( 'urh_e2e_rtl' ); delete_option( 'urh_e2e_proof' ); delete_transient( 'update_rehearsal_code_size' );" );
+	wpEval( "foreach ( get_posts( array( 'post_type' => 'upd_rehearsal', 'post_status' => 'any', 'fields' => 'ids', 'numberposts' => -1 ) ) as $id ) { wp_delete_post( $id, true ); } delete_option( 'update_rehearsal_latest' ); delete_option( 'update_rehearsal_seen' ); delete_transient( 'update_rehearsal_scan' ); delete_option( 'update_rehearsal_settings' ); delete_option( 'urh_e2e_cap' ); delete_option( 'urh_e2e_rtl' ); delete_option( 'urh_e2e_proof' ); delete_transient( 'update_rehearsal_code_size' );" );
 };
 
 // Reads a zip inside the test site and returns its file names and a few files.
@@ -218,6 +218,17 @@ test.describe( 'Update Rehearsal', () => {
 		expect( part.names.some( ( name ) => name.startsWith( 'wp-content/uploads/' ) ) ).toBe( false );
 
 		wpEval( "delete_transient( 'urh_e2e_secret' ); delete_option( 'urh_e2e_kept' ); @unlink( '/tmp/urh-e2e.zip' ); @unlink( '/tmp/urh-e2e-part.zip' );" );
+	} );
+
+	test( 'an update nobody rehearsed is flagged on the screen, noted by date and in WP-CLI, until it is rehearsed', async ( { page, rest } ) => {
+		await page.goto( PAGE );
+		await expect( page.locator( '.urh-waiting' ) ).toContainText( /Recipe Cards 1\.1/ );
+		expect( updates().find( ( item ) => item.key === KEY ).first_seen ).toMatch( /^\d{4}-\d{2}-\d{2} / );
+
+		await rest( 'POST', '/update-rehearsal/v1/rehearsals', { report: report( 'green' ) } );
+		await page.goto( PAGE );
+		// A pending WordPress core update may still be listed: only the rehearsed plugin must be gone.
+		await expect( page.locator( '.urh-waiting', { hasText: 'Recipe Cards' } ) ).toHaveCount( 0 );
 	} );
 
 	test( 'a report lists what the copy could not run in a Not covered panel', async ( { page, rest } ) => {

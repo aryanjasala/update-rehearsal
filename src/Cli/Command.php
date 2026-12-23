@@ -13,6 +13,7 @@ use AryanX\Axle\UpdateRehearsal\Checks;
 use AryanX\Axle\UpdateRehearsal\Rehearsals;
 use AryanX\Axle\UpdateRehearsal\Settings;
 use AryanX\Axle\UpdateRehearsal\Updates;
+use AryanX\Axle\UpdateRehearsal\Watcher;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -306,19 +307,22 @@ final class Command {
 	 */
 	public function updates( array $args, array $assoc_args ): void {
 		$rows = array();
+		$seen = get_option( Watcher::OPTION, array() );
 		foreach ( $this->updates->pending() as $item ) {
 			$latest = $this->rehearsals->latest( $item['key'], $item['to'] );
+			$first  = is_array( $seen ) && isset( $seen[ $item['key'] ]['to'], $seen[ $item['key'] ]['time'] ) && (string) $seen[ $item['key'] ]['to'] === $item['to'] ? (int) $seen[ $item['key'] ]['time'] : 0;
 			$rows[] = array(
-				'key'       => $item['key'],
-				'name'      => $item['name'],
-				'from'      => $item['from'],
-				'to'        => $item['to'],
-				'rehearsed' => $latest ? gmdate( 'Y-m-d H:i:s', $latest['time'] ) : '',
-				'verdict'   => $latest ? $latest['verdict'] : '',
-				'rehearsal' => $latest ? $latest['id'] : '',
+				'key'        => $item['key'],
+				'name'       => $item['name'],
+				'from'       => $item['from'],
+				'to'         => $item['to'],
+				'first_seen' => $first ? gmdate( 'Y-m-d H:i:s', $first ) : '',
+				'rehearsed'  => $latest ? gmdate( 'Y-m-d H:i:s', $latest['time'] ) : '',
+				'verdict'    => $latest ? $latest['verdict'] : '',
+				'rehearsal'  => $latest ? $latest['id'] : '',
 			);
 		}
-		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'key', 'name', 'from', 'to', 'rehearsed', 'verdict', 'rehearsal' ) );
+		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'key', 'name', 'from', 'to', 'first_seen', 'rehearsed', 'verdict', 'rehearsal' ) );
 	}
 
 	/**

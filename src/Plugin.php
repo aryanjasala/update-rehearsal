@@ -143,6 +143,7 @@ final class Plugin {
 			new Controller( $this->builder, $this->estimate, $this->rehearsals, $this->settings, $this->updates ),
 			new Page( $this->settings, $this->updates, $this->estimate, $this->rehearsals, $this->urls ),
 			new PluginsScreen( $this->rehearsals ),
+			new Watcher( $this->updates, $this->rehearsals ),
 			new SiteHealth( $this->estimate ),
 			new Privacy(),
 			new Abilities( $this->rehearsals, $this->estimate, $this->updates ),
