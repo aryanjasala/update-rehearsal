@@ -16,6 +16,8 @@ use AryanX\Axle\UpdateRehearsal\Bundle\Estimate;
 use AryanX\Axle\UpdateRehearsal\Cli\Command;
 use AryanX\Axle\UpdateRehearsal\Health\SiteHealth;
 use AryanX\Axle\UpdateRehearsal\Rest\Controller;
+use AryanX\Axle\UpdateRehearsal\Restore\Restorer;
+use AryanX\Axle\UpdateRehearsal\Restore\Updraft;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -81,6 +83,13 @@ final class Plugin {
 	private Code $code;
 
 	/**
+	 * Reads backup sets.
+	 *
+	 * @var Restorer
+	 */
+	private Restorer $restorer;
+
+	/**
 	 * Starts the plugin. Runs on `plugins_loaded`.
 	 */
 	public static function boot(): void {
@@ -111,7 +120,8 @@ final class Plugin {
 		$this->code       = new Code( $this->settings );
 		$code             = $this->code;
 		$this->estimate   = new Estimate( $database, $code );
-		$this->builder    = new Builder( $this->settings, $database, $code, $this->updates, $this->estimate, $this->urls );
+		$this->restorer   = new Restorer( $this->settings, $database, new Updraft() );
+		$this->builder    = new Builder( $this->settings, $database, $code, $this->updates, $this->estimate, $this->urls, $this->restorer );
 	}
 
 	/**
@@ -141,7 +151,7 @@ final class Plugin {
 			$this->code,
 			new Cleanup( $this->settings, $this->builder, $this->rehearsals ),
 			new Controller( $this->builder, $this->estimate, $this->rehearsals, $this->settings, $this->updates ),
-			new Page( $this->settings, $this->updates, $this->estimate, $this->rehearsals, $this->urls ),
+			new Page( $this->settings, $this->updates, $this->estimate, $this->rehearsals, $this->urls, $this->restorer ),
 			new PluginsScreen( $this->rehearsals ),
 			new Watcher( $this->updates, $this->rehearsals ),
 			new SiteHealth( $this->estimate ),
@@ -154,7 +164,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'update-rehearsal', new Command( $this->settings, $this->estimate, $this->builder, $this->updates, $this->rehearsals ) );
+			\WP_CLI::add_command( 'update-rehearsal', new Command( $this->settings, $this->estimate, $this->builder, $this->updates, $this->rehearsals, $this->restorer ) );
 		}
 	}
 }

@@ -72,6 +72,23 @@ Errors are matched by level, source and message, without line numbers, so a warn
 
 A page whose status changed says so in the Changes column, such as "Page broke: 200 to 500", even though its HTML is not compared. Under an amber or red verdict, "Update for real" asks first and names the problems (`updateRehearsal.confirmUpdate`).
 
+## Restore a backup
+
+**Restore a backup** lists the UpdraftPlus sets in the folder UpdraftPlus is set to use (`wp-content/updraft` by default, `update_rehearsal_updraft_dir` to change it). A set needs the database, plugins and themes. A backup kept in remote storage has to be downloaded in UpdraftPlus first. Who may do it: `manage_options` on top of the rehearsal capability (`update_rehearsal_restore_capability`).
+
+The folder is only read. The database is read twice without being run on this site: once for the tables and their sizes, once to write the rows with the same rules as a normal copy. Serialized values are read as text and never unserialized. Zip entries are copied from one archive into another, not unpacked on the server. An entry that points outside its folder stops the rehearsal. The same skip list as for live code applies, so logs, `.env` files and SQL dumps stay out.
+
+The copy runs the WordPress branch and PHP version written in the backup (the PHP of this site when Playground has no match). Each page is checked once: a server error, a blank page or a fatal error is red, another status or a warning is amber. A core table that does not load, or an active plugin or theme with no files in the backup, is red. A backup whose database ends in the middle or lacks a core table does not build.
+
+Not covered: encrypted backups, multisite, more than one database, WordPress core files and wp-config.php. Upload archives are only opened; their files are not loaded or checked, and the copy shows pictures from the live site.
+
+| Limit | Default | Filter |
+| --- | --- | --- |
+| Unpacked database | 512 MB | `update_rehearsal_backup_max_sql_bytes` |
+| One SQL statement | 16 MB | `update_rehearsal_backup_max_statement_bytes` |
+| Unpacked plugin and theme code | 1 GB, 100,000 files | `update_rehearsal_backup_max_code_bytes` |
+| Zipped copy | the usual size limit | `update_rehearsal_bundle_max_bytes` |
+
 ## Size of the copy
 
 The limit counts what your browser downloads: the zipped parts, not the files on disk. Code and SQL shrink to about a quarter once zipped, images and fonts hardly at all.
@@ -86,6 +103,8 @@ Over the limit, the message names what makes the copy big: the biggest plugin an
 Under the message the screen lists the biggest tables that are not WordPress tables, each with a sentence on what leaving it out hides: sessions and carts, log screens, reports and counters, queued jobs, or "pages that read this table show no data from it". Tick the ones you can do without and press "Leave out the ticked tables and measure again". The copy keeps the table but not its rows. Tables left out this way are listed under the size with a "Copy its rows again" button, and on the Settings tab. WordPress core tables always go in full. The notes come from `update_rehearsal_table_notes`.
 
 ## Hooks
+
+Restoring a backup adds `update_rehearsal_updraft_dir`, `update_rehearsal_restore_capability` and the three `update_rehearsal_backup_max_*` filters, described under Restore a backup. The `update_rehearsal_rehearsal_*` actions fire for it too, with an item of type `restore`.
 
 | Hook | Type | Use |
 | --- | --- | --- |
@@ -107,10 +126,6 @@ Under the message the screen lists the biggest tables that are not WordPress tab
 | `update_rehearsal_warn_after_days` | filter | `( int $days )`. Days an update can wait for a rehearsal before Site Health and the screen warn. Default 3, 0 turns it off |
 | `update_rehearsal_update_seen` | action | `( array $item )`. An update of a new version showed up on the site for the first time |
 | `update_rehearsal_bisect_runs` | filter | `( int $runs )`. Most extra copies the search for the breaking update may start. Default 8, 0 turns it off, at most 20 |
-| `update_rehearsal_not_covered` | filter | `( array $notes, array $job )`. What the report says the copy could not run or test. Each note has `id`, `label` and `detail`. Default: outgoing requests, email, scheduled tasks, drop-ins left out and tables copied without rows |
-| `update_rehearsal_warn_after_days` | filter | `( int $days )`. Days an update can wait for a rehearsal before Site Health and the screen warn. Default 3, 0 turns it off |
-| `update_rehearsal_update_seen` | action | `( array $item )`. An update of a new version showed up on the site for the first time |
-| `update_rehearsal_not_covered` | filter | `( array $notes, array $job )`. What the report says the copy could not run or test. Each note has `id`, `label` and `detail`. Default: outgoing requests, email, scheduled tasks, drop-ins left out and tables copied without rows |
 | `update_rehearsal_dropins_to_skip` | filter | `( string[] $files )`. Drop-ins left out. Default `object-cache.php`, `advanced-cache.php`, `db.php`. `db.php` always stays out |
 | `update_rehearsal_skipped_paths` | filter | `( string[] $patterns )`. Files and folders never copied from plugins and themes. A name or shell pattern matches anywhere; a leading slash matches from the top of the plugin or theme folder. Default `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store`, `*.zip`, `/tests`, `/test`, `error_log`, `*.log`, `.env*`, `*.sql`, `*.bak`, `*.sqlite`, `wp-config*.php`, `.htpasswd` |
 | `update_rehearsal_skip_dev_packages` | filter | `( bool $skip )`. Leave out Composer packages installed for development only, keeping their autoloaded files. Default true |
@@ -232,7 +247,8 @@ Running a rehearsal needs a browser, because the copy runs in WordPress Playgrou
 wp update-rehearsal estimate [--fresh] [--format=table|csv|json|yaml]
 wp update-rehearsal updates [--format=table|csv|json|yaml|count]
 wp update-rehearsal search <term> [--format=table|csv|json|yaml|ids]
-wp update-rehearsal bundle [--output=<file>] [--updates=all|none|<keys>] [--add=<slugs>] [--remove=<plugins>] [--delete=<plugins>] [--php=<version>]
+wp update-rehearsal bundle [--output=<file>] [--updates=all|none|<keys>] [--add=<slugs>] [--remove=<plugins>] [--delete=<plugins>] [--backup=<id>] [--php=<version>]
+wp update-rehearsal backups [--format=table|csv|json|yaml|ids|count]
 wp update-rehearsal checks [--user=<user>] [--format=table|csv|json|yaml|count]
 wp update-rehearsal list [--verdict=<verdict>] [--kind=<kind>] [--per-page=<n>] [--page=<n>] [--fields=<fields>] [--format=table|csv|json|yaml|ids|count]
 wp update-rehearsal show <id> [--format=table|json|yaml]

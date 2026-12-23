@@ -9,6 +9,7 @@ namespace AryanX\Axle\UpdateRehearsal\Bundle;
 
 use AryanX\Axle\UpdateRehearsal\Limits;
 use AryanX\Axle\UpdateRehearsal\Operations;
+use AryanX\Axle\UpdateRehearsal\Restore\Restorer;
 use AryanX\Axle\UpdateRehearsal\Settings;
 use AryanX\Axle\UpdateRehearsal\TestUrls;
 use AryanX\Axle\UpdateRehearsal\Updates;
@@ -88,6 +89,13 @@ class Builder {
 	private ?array $files = null;
 
 	/**
+	 * Reads backups, when the bundle is built from one.
+	 *
+	 * @var Restorer|null
+	 */
+	private ?Restorer $restorer;
+
+	/**
 	 * Sets up the builder.
 	 *
 	 * @param Settings $settings Saved settings.
@@ -96,26 +104,32 @@ class Builder {
 	 * @param Updates  $updates  Pending updates.
 	 * @param Estimate $estimate Size estimate.
 	 * @param TestUrls $urls     Pages to check.
+	 * @param Restorer $restorer Backup sets, for a restore rehearsal.
 	 */
-	public function __construct( Settings $settings, Database $database, Code $code, Updates $updates, Estimate $estimate, TestUrls $urls ) {
+	public function __construct( Settings $settings, Database $database, Code $code, Updates $updates, Estimate $estimate, TestUrls $urls, ?Restorer $restorer = null ) {
 		$this->settings = $settings;
 		$this->database = $database;
 		$this->code     = $code;
 		$this->updates  = $updates;
 		$this->estimate = $estimate;
 		$this->urls     = $urls;
+		$this->restorer = $restorer;
 	}
 
 	/**
 	 * Starts a bundle.
 	 *
-	 * @param array  $args    items (update keys), php (PHP version for the copy after the update), user.
+	 * @param array  $args    items (update keys), php (PHP version for the copy after the update), user, or backup (set ID) to rehearse a restore.
 	 * @param string $context browser for a rehearsal, cli for `wp update-rehearsal bundle`.
 	 * @return array|\WP_Error Progress of the new bundle.
 	 */
 	public function create( array $args, string $context = 'browser' ) {
 		if ( ! class_exists( 'ZipArchive' ) ) {
 			return new \WP_Error( 'update_rehearsal_no_zip', __( 'Update Rehearsal needs the PHP zip extension (ZipArchive), and this server does not have it. Ask your host to turn it on.', 'update-rehearsal' ), array( 'status' => 500 ) );
+		}
+
+		if ( '' !== (string) ( $args['backup'] ?? '' ) ) {
+			return $this->create_from_backup( (string) $args['backup'], (int) ( $args['user'] ?? get_current_user_id() ), $context );
 		}
 
 		$estimate = $this->estimate->get();
@@ -162,14 +176,11 @@ class Builder {
 			return new \WP_Error( 'update_rehearsal_bad_php', sprintf( __( 'PHP %s is not one of the versions the copy can run.', 'update-rehearsal' ), $php ), array( 'status' => 400 ) );
 		}
 
-		$root = Limits::work_dir();
-		Files::protect( $root );
-		$id  = bin2hex( random_bytes( 16 ) );
-		$dir = $root . $id . '/';
-		if ( ! wp_mkdir_p( $dir ) || ! wp_is_writable( $dir ) ) {
-			/* translators: %s: folder path. */
-			return new \WP_Error( 'update_rehearsal_work_dir', sprintf( __( 'The work folder %s is not writable.', 'update-rehearsal' ), $root ), array( 'status' => 500 ) );
+		$id = $this->new_folder();
+		if ( is_wp_error( $id ) ) {
+			return $id;
 		}
+		$dir = $this->dir( $id );
 
 		$tables = array();
 		foreach ( $this->database->plan() as $name => $table ) {
@@ -203,10 +214,100 @@ class Builder {
 			'estimate'     => $estimate['total_bytes'],
 			'error'        => '',
 		);
+		return $this->start( $job );
+	}
+
+	/**
+	 * Starts a bundle read from a backup instead of the live site.
+	 *
+	 * @param string $backup  Set ID.
+	 * @param int    $user    Who asks.
+	 * @param string $context browser or cli.
+	 * @return array|\WP_Error
+	 */
+	private function create_from_backup( string $backup, int $user, string $context ) {
+		if ( ! class_exists( 'ZipArchive' ) || ! $this->restorer ) {
+			return new \WP_Error( 'update_rehearsal_no_zip', __( 'Update Rehearsal needs the PHP zip extension (ZipArchive), and this server does not have it. Ask your host to turn it on.', 'update-rehearsal' ), array( 'status' => 500 ) );
+		}
+		if ( 'cli' !== $context && ! user_can( $user, Restorer::capability() ) ) {
+			return new \WP_Error( 'update_rehearsal_forbidden', __( 'You are not allowed to rehearse a backup of this site.', 'update-rehearsal' ), array( 'status' => 403 ) );
+		}
+		$prepared = $this->restorer->prepare( $backup );
+		if ( is_wp_error( $prepared ) ) {
+			return $prepared;
+		}
+		$id = $this->new_folder();
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		Files::write( $this->dir( $id ) . 'files.json', (string) wp_json_encode( $prepared['files'] ) );
+
+		$state = $prepared['state'];
+		$php   = in_array( $state['header']['php'], Limits::php_versions(), true ) ? $state['header']['php'] : PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+		$item  = array(
+			'key'  => 'restore:' . $state['id'],
+			'type' => 'restore',
+			/* translators: %s: date and time of the backup. */
+			'name' => sprintf( __( 'UpdraftPlus backup of %s', 'update-rehearsal' ), $state['date'] ),
+			'from' => '',
+			'to'   => '',
+		);
+
+		return $this->start(
+			array(
+				'id'           => $id,
+				'user'         => $user,
+				'context'      => $context,
+				'created'      => time(),
+				'phase'        => 'scan',
+				'items'        => array( $item ),
+				'php'          => $php,
+				'tables'       => array(),
+				'table'        => 0,
+				'file'         => 0,
+				'files_total'  => count( $prepared['files'] ),
+				'package'      => 0,
+				'parts'        => array(),
+				'sql_bytes'    => 0,
+				'code_bytes'   => 0,
+				'packed_bytes' => 0,
+				'estimate'     => 0,
+				'error'        => '',
+				'backup'       => $state,
+			)
+		);
+	}
+
+	/**
+	 * A new, empty bundle folder.
+	 *
+	 * @return string|\WP_Error Bundle ID.
+	 */
+	private function new_folder() {
+		$root = Limits::work_dir();
+		Files::protect( $root );
+		$id  = bin2hex( random_bytes( 16 ) );
+		$dir = $root . $id . '/';
+		if ( ! wp_mkdir_p( $dir ) || ! wp_is_writable( $dir ) ) {
+			/* translators: %s: folder path. */
+			return new \WP_Error( 'update_rehearsal_work_dir', sprintf( __( 'The work folder %s is not writable.', 'update-rehearsal' ), $root ), array( 'status' => 500 ) );
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Saves a new job and says so.
+	 *
+	 * @param array $job Job.
+	 * @return array Progress.
+	 */
+	private function start( array $job ): array {
 		$this->save( $job );
 
-		if ( 'browser' === $context ) {
-			Ledger::note( $id, $user, $items, $php );
+		if ( 'browser' === $job['context'] ) {
+			// A restore has no version change for the report to match.
+			Ledger::note( $job['id'], $job['user'], $job['items'], isset( $job['backup'] ) ? '' : $job['php'] );
 
 			/**
 			 * Fires when someone starts a rehearsal and its bundle starts building.
@@ -247,7 +348,9 @@ class Builder {
 
 		$deadline = microtime( true ) + Limits::step_seconds();
 		try {
-			if ( in_array( $job['phase'], array( 'database', 'code' ), true ) ) {
+			if ( 'scan' === $job['phase'] && $this->restorer ) {
+				$this->restorer->scan( $job, $deadline );
+			} elseif ( in_array( $job['phase'], array( 'database', 'code' ), true ) ) {
 				$this->part( $job, $deadline );
 			} elseif ( 'packages' === $job['phase'] ) {
 				$this->package( $job );
@@ -413,7 +516,12 @@ class Builder {
 		$bytes = 0;
 		$count = 0;
 		while ( microtime( true ) < $deadline && $bytes < self::PART_BYTES && $count < self::PART_FILES ) {
-			if ( 'database' === $job['phase'] ) {
+			if ( 'database' === $job['phase'] && isset( $job['backup'] ) && $this->restorer ) {
+				$chunk             = $this->restorer->rows( $job, $deadline, self::PART_BYTES - $bytes );
+				$sql              .= $chunk;
+				$bytes            += strlen( $chunk );
+				$job['sql_bytes'] += strlen( $chunk );
+			} elseif ( 'database' === $job['phase'] ) {
 				$chunk = $this->next_rows( $job );
 				if ( null === $chunk ) {
 					$job['phase'] = 'code';
@@ -425,12 +533,23 @@ class Builder {
 			} else {
 				$files = $this->files( $job );
 				if ( $job['file'] >= count( $files ) ) {
-					$job['phase'] = $job['items'] ? 'packages' : 'finish';
+					$job['phase'] = $job['items'] && ! isset( $job['backup'] ) ? 'packages' : 'finish';
 					break;
 				}
 				list( $path, $entry, $size ) = $files[ $job['file'] ];
+				$file                        = $files[ $job['file'] ];
 				++$job['file'];
-				if ( is_readable( $path ) && $zip->addFile( $path, $entry ) ) {
+				if ( isset( $job['backup'] ) && $this->restorer ) {
+					$data = $this->restorer->file( $file );
+					if ( null === $data ) {
+						++$job['backup']['damaged'];
+					} elseif ( $zip->addFromString( $entry, $data ) ) {
+						$this->restorer->read_header( $job['backup'], $entry, $data );
+						$bytes             += (int) $size;
+						$job['code_bytes'] += (int) $size;
+						++$count;
+					}
+				} elseif ( is_readable( $path ) && $zip->addFile( $path, $entry ) ) {
 					$bytes             += (int) $size;
 					$job['code_bytes'] += (int) $size;
 					++$count;
@@ -449,6 +568,10 @@ class Builder {
 		}
 
 		// The cap counts what is sent: the zipped parts, not the files on disk.
+		if ( (int) ( $job['packed_bytes'] ?? 0 ) > $max && isset( $job['backup'] ) ) {
+			/* translators: %s: size limit. */
+			throw new \RuntimeException( esc_html( sprintf( __( 'This backup is too big to rehearse: the copy grew past %s zipped. Leave big tables out on the Settings tab, or raise the limit with the update_rehearsal_bundle_max_bytes filter.', 'update-rehearsal' ), size_format( $max, 1 ) ) ) );
+		}
 		if ( (int) ( $job['packed_bytes'] ?? 0 ) > $max ) {
 			throw new \RuntimeException(
 				esc_html(
@@ -555,6 +678,9 @@ class Builder {
 
 		$job['phase'] = 'done';
 		$manifest     = $this->manifest( $job );
+		if ( isset( $job['backup'] ) && $this->restorer ) {
+			$manifest = $this->restorer->manifest( $job, $manifest );
+		}
 		Files::write( $dir . 'blueprint.json', (string) wp_json_encode( Scripts::blueprint( $manifest, true ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 		Files::write( $dir . 'blueprint-before.json', (string) wp_json_encode( Scripts::blueprint( $manifest, false ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 		Files::write( $dir . 'manifest.json', (string) wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
@@ -666,10 +792,14 @@ class Builder {
 		$files  = max( 1, (int) $job['files_total'] );
 		$items  = max( 1, count( $job['items'] ) );
 		switch ( $job['phase'] ) {
+			case 'scan':
+				$percent = 1;
+				$message = __( 'Reading the backup', 'update-rehearsal' );
+				break;
 			case 'database':
 				$percent = 45 * $job['table'] / $tables;
 				/* translators: 1: tables done, 2: all tables. */
-				$message = sprintf( __( 'Exporting the database: table %1$d of %2$d', 'update-rehearsal' ), min( $job['table'] + 1, $tables ), $tables );
+				$message = isset( $job['backup'] ) ? __( 'Reading the database of the backup', 'update-rehearsal' ) : sprintf( __( 'Exporting the database: table %1$d of %2$d', 'update-rehearsal' ), min( $job['table'] + 1, $tables ), $tables );
 				break;
 			case 'code':
 				$percent = 45 + 45 * $job['file'] / $files;
@@ -723,7 +853,7 @@ class Builder {
 		return array_merge(
 			array( 'manifest.json', 'rehearsal/setup.php', 'rehearsal/apply.php', 'rehearsal/operate.php', 'rehearsal/inspect.php', 'rehearsal/checks.php', 'rehearsal/mu-plugin.php', 'blueprint.json', 'blueprint-before.json' ),
 			$job['parts'],
-			array_column( $job['items'], 'file' )
+			array_values( array_filter( array_column( $job['items'], 'file' ) ) )
 		);
 	}
 

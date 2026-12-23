@@ -21,6 +21,7 @@ What you can try on the copy:
 * **An update**: plugin, theme or WordPress updates, or a newer PHP version.
 * **A plugin you have not installed yet**: search WordPress.org by name or slug, or choose a zip file. The zip stays in your browser and the copy, and is never sent to your site.
 * **Life without a plugin**: deactivate, or deactivate and delete, one or several of the installed ones.
+* **Restoring a backup**: open an UpdraftPlus backup in the copy and check your pages on it.
 
 How a rehearsal works:
 
@@ -43,6 +44,12 @@ What the report shows:
 Every report says that it ran on a copy and nothing changed on your site.
 
 The Plugins screen shows "Rehearsed 2 hours ago: green" under each update you rehearsed. The Rehearse tab lists your last rehearsals with a Run again link, and the History tab keeps every report, with a filter for the kind and the verdict.
+
+= Rehearse a restore =
+
+Choose **Restore a backup** and pick an UpdraftPlus backup that is in UpdraftPlus's folder on your server. A set needs the database, plugins and themes; download it in UpdraftPlus first if it is in remote storage. The copy is built from the backup, your pages are requested once, and the report says what did not open, which active plugin or theme has no files in the backup, and which tables did not load.
+
+The backup is only read, and nothing is restored on your site. The same secrets and personal data are replaced as in a normal copy. Uploaded files are not loaded or checked. Encrypted backups, networks, WordPress core files and wp-config.php are not covered. A database over 512 MB unpacked, or a copy over the size limit, stops with a message.
 
 = Rehearse a checkout and a form =
 
@@ -143,6 +150,10 @@ Yes. Pick a PHP version from 7.4 to 8.5. The plugin requests your pages on a cop
 = Can it rehearse a WordPress update? =
 
 Yes. It unpacks the official WordPress zip over the copy and runs the database upgrade, like the updater does.
+
+= Does a green restore rehearsal mean my backup is complete? =
+
+It means the database, plugins and themes in that set open and the pages you check load. It does not prove that uploaded files are all there, and it cannot test what needs the internet.
 
 = Why is my update not in the list? =
 

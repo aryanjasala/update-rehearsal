@@ -13,6 +13,7 @@ use AryanX\Axle\UpdateRehearsal\Checks;
 use AryanX\Axle\UpdateRehearsal\Limits;
 use AryanX\Axle\UpdateRehearsal\Operations;
 use AryanX\Axle\UpdateRehearsal\Rehearsals;
+use AryanX\Axle\UpdateRehearsal\Restore\Restorer;
 use AryanX\Axle\UpdateRehearsal\Report;
 use AryanX\Axle\UpdateRehearsal\Rest\Controller;
 use AryanX\Axle\UpdateRehearsal\Service;
@@ -106,6 +107,13 @@ final class Page implements Service {
 	private ?array $screen_updates = null;
 
 	/**
+	 * Backup sets.
+	 *
+	 * @var Restorer|null
+	 */
+	private ?Restorer $restorer;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Settings   $settings   Saved settings.
@@ -113,8 +121,10 @@ final class Page implements Service {
 	 * @param Estimate   $estimate   Size estimate.
 	 * @param Rehearsals $rehearsals Stored reports.
 	 * @param TestUrls   $urls       Pages to check.
+	 * @param Restorer   $restorer   Backup sets.
 	 */
-	public function __construct( Settings $settings, Updates $updates, Estimate $estimate, Rehearsals $rehearsals, TestUrls $urls ) {
+	public function __construct( Settings $settings, Updates $updates, Estimate $estimate, Rehearsals $rehearsals, TestUrls $urls, ?Restorer $restorer = null ) {
+		$this->restorer   = $restorer;
 		$this->settings   = $settings;
 		$this->updates    = $updates;
 		$this->estimate   = $estimate;
@@ -360,6 +370,9 @@ final class Page implements Service {
 				foreach ( (array) ( $report['items'] ?? array() ) as $item ) {
 					$item_key = (string) $item['key'];
 					switch ( $item['type'] ) {
+						case 'restore':
+							$pick['keys'][] = $item_key;
+							break;
 						case 'upload':
 							$pick['uploads'][] = (string) $item['name'];
 							break;
@@ -495,6 +508,8 @@ final class Page implements Service {
 	 */
 	public static function kind_label( string $kind ): string {
 		switch ( $kind ) {
+			case 'restore':
+				return __( 'Restore a backup', 'update-rehearsal' );
 			case 'add':
 				return __( 'Add a plugin', 'update-rehearsal' );
 			case 'remove':
@@ -602,6 +617,44 @@ final class Page implements Service {
 	}
 
 	/**
+	 * The UpdraftPlus backups that can be rehearsed.
+	 *
+	 * @param bool     $shown Whether the restore pane is the chosen one.
+	 * @param string[] $keys  Item keys a link asked to tick.
+	 */
+	private function render_backups( bool $shown, array $keys ): void {
+		$sets = $this->restorer ? $this->restorer->sets() : array();
+		?>
+		<div class="urh-pane" id="urh-pane-restore" data-kind="restore" <?php echo $shown ? '' : 'hidden'; ?>>
+			<p class="description"><?php esc_html_e( 'Open an UpdraftPlus backup in a disposable copy and check your pages on it, to see that it restores. This site is not restored or changed, and the backup is only read.', 'update-rehearsal' ); ?></p>
+			<?php if ( $sets ) : ?>
+				<fieldset class="urh-backups">
+					<legend class="screen-reader-text"><?php esc_html_e( 'Backup to rehearse', 'update-rehearsal' ); ?></legend>
+					<?php foreach ( $sets as $set ) : ?>
+						<p>
+							<label>
+								<input type="radio" name="urh_backup" value="<?php echo esc_attr( $set['id'] ); ?>" data-date="<?php echo esc_attr( $set['date'] ); ?>" <?php checked( in_array( 'restore:' . $set['id'], $keys, true ) ); ?> <?php disabled( '' !== $set['problem'] ); ?>>
+								<?php
+								/* translators: 1: date and time, 2: size. */
+								echo esc_html( sprintf( __( 'Backup of %1$s (%2$s)', 'update-rehearsal' ), $set['date'], size_format( $set['bytes'], 1 ) ) );
+								?>
+							</label>
+							<?php if ( '' !== $set['problem'] ) : ?>
+								<span class="description"><?php echo esc_html( $set['problem'] ); ?></span>
+							<?php endif; ?>
+						</p>
+					<?php endforeach; ?>
+				</fieldset>
+			<?php else : ?>
+				<div class="axle-empty urh-no-backups">
+					<p><?php esc_html_e( 'No UpdraftPlus backup is on this server. Make one in UpdraftPlus, or download one from remote storage or upload its files there, then reload this page.', 'update-rehearsal' ); ?></p>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
 	 * The Rehearse tab.
 	 */
 	private function render_rehearse(): void {
@@ -611,6 +664,7 @@ final class Page implements Service {
 		$pick     = $this->preselect();
 		$php      = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
 		$installs = current_user_can( 'install_plugins' );
+		$restores = $this->restorer && current_user_can( Restorer::capability() );
 		?>
 		<div class="axle-intro urh-intro">
 			<p><?php esc_html_e( 'Try a change on a disposable copy of this site before you make it for real. The copy runs in WordPress Playground, inside your browser. Nothing on this site changes.', 'update-rehearsal' ); ?></p>
@@ -645,7 +699,7 @@ final class Page implements Service {
 				<legend class="screen-reader-text"><?php esc_html_e( 'Kind of rehearsal', 'update-rehearsal' ); ?></legend>
 				<?php foreach ( Operations::KINDS as $kind ) : ?>
 					<?php
-					if ( 'add' === $kind && ! $installs ) {
+					if ( ( 'add' === $kind && ! $installs ) || ( 'restore' === $kind && ! $restores ) ) {
 						continue;
 					}
 					?>
@@ -747,6 +801,12 @@ final class Page implements Service {
 				<p id="urh-chosen-empty" class="description urh-muted"><?php esc_html_e( 'Nothing chosen yet. Search above and press Choose on a plugin.', 'update-rehearsal' ); ?></p>
 			</div>
 			<?php endif; ?>
+
+			<?php
+			if ( $restores ) {
+				$this->render_backups( 'restore' === $pick['kind'], $pick['keys'] );
+			}
+			?>
 
 			<div class="urh-pane" id="urh-pane-remove" data-kind="remove" <?php echo 'remove' === $pick['kind'] ? '' : 'hidden'; ?>>
 				<?php $plugins = $this->plugins_for_screen(); ?>

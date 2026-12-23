@@ -7,6 +7,8 @@
 
 namespace AryanX\Axle\UpdateRehearsal\Bundle;
 
+use AryanX\Axle\UpdateRehearsal\Restore\Serialized;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -108,15 +110,17 @@ class Scrub {
 	/**
 	 * Replaces personal data in one row.
 	 *
-	 * @param string $table Table name.
-	 * @param array  $row   Row.
+	 * @param string      $table         Table name.
+	 * @param array       $row           Row.
+	 * @param string|null $backup_prefix Table prefix of a backup the row was read from, or null for a row of this site.
+	 *                                   A backup is untrusted, so its serialized values are never unserialized.
 	 * @return array
 	 */
-	public static function row( string $table, array $row ): array {
+	public static function row( string $table, array $row, ?string $backup_prefix = null ): array {
 		global $wpdb;
 
-		$base = (string) $wpdb->base_prefix;
-		$mine = (string) $wpdb->prefix;
+		$base = $backup_prefix ?? (string) $wpdb->base_prefix;
+		$mine = $backup_prefix ?? (string) $wpdb->prefix;
 		$id   = (int) ( $row['ID'] ?? $row['id'] ?? $row['customer_id'] ?? $row['order_id'] ?? 0 );
 
 		if ( $base . 'users' === $table ) {
@@ -134,7 +138,7 @@ class Scrub {
 				$row['comment_agent'] = '';
 			}
 		} elseif ( $mine . 'options' === $table ) {
-			$row = self::option( $row );
+			$row = self::option( $row, null !== $backup_prefix );
 		} elseif ( in_array( $table, array( $base . 'usermeta', $mine . 'postmeta', $mine . 'wc_orders_meta' ), true ) ) {
 			$row = self::meta( $row );
 		} elseif ( $mine . 'wc_orders' === $table ) {
@@ -204,10 +208,11 @@ class Scrub {
 	/**
 	 * One option row: admin email, secrets by name, secrets by look, secrets inside arrays.
 	 *
-	 * @param array $row Option row.
+	 * @param array $row       Option row.
+	 * @param bool  $untrusted Whether the row comes from a backup.
 	 * @return array
 	 */
-	private static function option( array $row ): array {
+	private static function option( array $row, bool $untrusted = false ): array {
 		$name  = (string) ( $row['option_name'] ?? '' );
 		$value = (string) ( $row['option_value'] ?? '' );
 
@@ -232,7 +237,7 @@ class Scrub {
 				return $row;
 			}
 		}
-		$row['option_value'] = self::inside( $value );
+		$row['option_value'] = self::inside( $value, $untrusted );
 
 		return $row;
 	}
@@ -250,12 +255,16 @@ class Scrub {
 	/**
 	 * Clears secret-looking keys inside a serialized array or a JSON object.
 	 *
-	 * @param string $value Option value.
+	 * @param string $value     Option value.
+	 * @param bool   $untrusted Whether the value comes from a backup.
 	 * @return string The same text when nothing inside needed replacing.
 	 */
-	private static function inside( string $value ): string {
+	private static function inside( string $value, bool $untrusted ): string {
 		$first = $value[0];
 		if ( 'a' === $first && preg_match( '/^a:\d+:\{/', $value ) ) {
+			if ( $untrusted ) {
+				return Serialized::scrub( $value, array( self::class, 'secret_key' ) );
+			}
 			$data = @unserialize( $value, array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- Own data from the options table, no objects allowed.
 			if ( ! is_array( $data ) ) {
 				return $value;
@@ -288,12 +297,23 @@ class Scrub {
 		foreach ( $data as $key => $item ) {
 			if ( is_array( $item ) ) {
 				$data[ $key ] = self::walk( $item, $changed );
-			} elseif ( is_string( $item ) && '' !== $item && is_string( $key ) && preg_match( '/(secret|passw|api[_-]?key|token|private[_-]?key|credential|webhook|licen[cs]e|salt|dsn|auth[_-]?(?:key|code)|^pass$|_pass$)/i', $key ) && ! self::is_flag( $item ) ) {
+			} elseif ( is_string( $item ) && is_string( $key ) && self::secret_key( $key, $item ) ) {
 				$data[ $key ] = '';
 				$changed      = true;
 			}
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Whether a setting inside an array is a secret, by its key.
+	 *
+	 * @param string $key   Key.
+	 * @param string $value Value.
+	 * @return bool
+	 */
+	public static function secret_key( string $key, string $value ): bool {
+		return '' !== $value && preg_match( '/(secret|passw|api[_-]?key|token|private[_-]?key|credential|webhook|licen[cs]e|salt|dsn|auth[_-]?(?:key|code)|^pass$|_pass$)/i', $key ) && ! self::is_flag( $value );
 	}
 }

@@ -308,6 +308,9 @@ final class Report {
 	public static function item_title( array $item ): string {
 		$name = (string) ( $item['name'] ?? '' );
 		switch ( $item['type'] ?? '' ) {
+			case 'restore':
+				/* translators: %s: name of the backup. */
+				return sprintf( __( 'Restore %s', 'update-rehearsal' ), $name );
 			case 'install':
 				/* translators: 1: plugin name, 2: version. */
 				return trim( sprintf( __( 'Add %1$s %2$s', 'update-rehearsal' ), $name, (string) ( $item['to'] ?? '' ) ) );
