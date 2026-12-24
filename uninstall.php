@@ -58,25 +58,40 @@ function update_rehearsal_uninstall_remove( string $path ): void {
 	rmdir( $path );
 }
 
-if ( is_multisite() ) {
-	switch_to_blog( (int) get_main_site_id() );
-	update_rehearsal_uninstall_site();
-	restore_current_blog();
-} else {
-	update_rehearsal_uninstall_site();
+/**
+ * Removes the work folder, wherever the update_rehearsal_work_dir filter pointed it, for the current site.
+ */
+function update_rehearsal_uninstall_folders(): void {
+	$update_rehearsal_uploads = wp_upload_dir( null, false );
+	$update_rehearsal_base    = ! empty( $update_rehearsal_uploads['basedir'] ) ? $update_rehearsal_uploads['basedir'] : get_temp_dir();
+	$update_rehearsal_default = trailingslashit( $update_rehearsal_base ) . 'update-rehearsal/';
+	$update_rehearsal_dirs    = array(
+		apply_filters( 'update_rehearsal_work_dir', $update_rehearsal_default ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The plugin's own documented filter.
+		$update_rehearsal_default,
+		get_temp_dir() . 'update-rehearsal/', // Where versions before 1.2 built bundles.
+	);
+	foreach ( array_unique( $update_rehearsal_dirs ) as $update_rehearsal_dir ) {
+		if ( is_string( $update_rehearsal_dir ) && '' !== $update_rehearsal_dir && false !== strpos( $update_rehearsal_dir, 'update-rehearsal' ) ) {
+			update_rehearsal_uninstall_remove( untrailingslashit( $update_rehearsal_dir ) );
+		}
+	}
 }
 
-// The work folder, wherever the update_rehearsal_work_dir filter pointed it.
-$update_rehearsal_uploads = wp_upload_dir( null, false );
-$update_rehearsal_base    = ! empty( $update_rehearsal_uploads['basedir'] ) ? $update_rehearsal_uploads['basedir'] : get_temp_dir();
-$update_rehearsal_default = trailingslashit( $update_rehearsal_base ) . 'update-rehearsal/';
-$update_rehearsal_dirs    = array(
-	apply_filters( 'update_rehearsal_work_dir', $update_rehearsal_default ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The plugin's own documented filter.
-	$update_rehearsal_default,
-	get_temp_dir() . 'update-rehearsal/', // Where versions before 1.2 built bundles.
-);
-foreach ( array_unique( $update_rehearsal_dirs ) as $update_rehearsal_dir ) {
-	if ( is_string( $update_rehearsal_dir ) && '' !== $update_rehearsal_dir && false !== strpos( $update_rehearsal_dir, 'update-rehearsal' ) ) {
-		update_rehearsal_uninstall_remove( untrailingslashit( $update_rehearsal_dir ) );
+// Any site can hold data: the plugin also runs on a subsite when WP-CLI is pointed at one.
+if ( is_multisite() ) {
+	$update_rehearsal_sites = get_sites(
+		array(
+			'fields' => 'ids',
+			'number' => 0,
+		)
+	);
+	foreach ( $update_rehearsal_sites as $update_rehearsal_site ) {
+		switch_to_blog( (int) $update_rehearsal_site );
+		update_rehearsal_uninstall_site();
+		update_rehearsal_uninstall_folders();
+		restore_current_blog();
 	}
+} else {
+	update_rehearsal_uninstall_site();
+	update_rehearsal_uninstall_folders();
 }
