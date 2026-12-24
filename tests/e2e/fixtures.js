@@ -28,11 +28,13 @@ ${ body }
 `;
 
 const versions = ( name ) => ( {
-	'1.0': plugin( '1.0', '', name ),
+	'1.0': plugin( '1.0', "add_shortcode( 'recipe_rare', function () {\n\treturn '<span>Family recipe</span>';\n} );\n", name ),
 	'1.1': plugin( '1.1', '// 1.1: same output, tidier code.\n', name ),
 	'1.2': plugin( '1.2', "add_action( 'template_redirect', function () {\n\trender_nutrition_table();\n} );\n", name ),
 	// 1.3 looks fine on every page but breaks the checkout (no payment method) and the contact form (no email).
 	'1.3': plugin( '1.3', "add_filter( 'woocommerce_payment_gateways', '__return_empty_array', 99 );\nadd_filter( 'wpcf7_skip_mail', '__return_true', 99 );\n", name ),
+	// 1.4 breaks one shortcode that only an old post uses.
+	'1.4': plugin( '1.4', "add_shortcode( 'recipe_rare', function () {\n\treturn render_family_recipe();\n} );\n", name ),
 } );
 
 const MU = `<?php
@@ -87,7 +89,7 @@ function installFixture( name = NAME ) {
 		file_put_contents( WP_PLUGIN_DIR . '/${ FIXTURE }', $versions['1.0'] );
 		$dir = WP_CONTENT_DIR . '/uploads/urh-fixtures';
 		wp_mkdir_p( $dir );
-		foreach ( array( '1.1', '1.2', '1.3' ) as $v ) {
+		foreach ( array( '1.1', '1.2', '1.3', '1.4' ) as $v ) {
 			$zip = new ZipArchive();
 			$zip->open( "$dir/${ SLUG }-$v.zip", ZipArchive::CREATE | ZipArchive::OVERWRITE );
 			$zip->addFromString( '${ FIXTURE }', $versions[ $v ] );
@@ -127,7 +129,7 @@ function removeFixture() {
 		// Not active.
 	}
 	wpEval( `
-		foreach ( array( WP_PLUGIN_DIR . '/${ FIXTURE }', WPMU_PLUGIN_DIR . '/${ HELPER }', WP_CONTENT_DIR . '/uploads/urh-fixtures/${ SLUG }-1.1.zip', WP_CONTENT_DIR . '/uploads/urh-fixtures/${ SLUG }-1.2.zip', WP_CONTENT_DIR . '/uploads/urh-fixtures/${ SLUG }-1.3.zip' ) as $file ) {
+		foreach ( array( WP_PLUGIN_DIR . '/${ FIXTURE }', WPMU_PLUGIN_DIR . '/${ HELPER }', WP_CONTENT_DIR . '/uploads/urh-fixtures/${ SLUG }-1.1.zip', WP_CONTENT_DIR . '/uploads/urh-fixtures/${ SLUG }-1.2.zip', WP_CONTENT_DIR . '/uploads/urh-fixtures/${ SLUG }-1.3.zip', WP_CONTENT_DIR . '/uploads/urh-fixtures/${ SLUG }-1.4.zip' ) as $file ) {
 			@unlink( $file );
 		}
 		@rmdir( WP_PLUGIN_DIR . '/${ SLUG }' );
