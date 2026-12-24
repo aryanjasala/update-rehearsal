@@ -80,6 +80,10 @@ The copy sends no email, runs no scheduled tasks and makes no outgoing requests.
 
 A copy is capped at 100 MB once zipped, which is what your browser downloads. Code and SQL shrink to about a quarter when zipped, so most sites are far under it. The Rehearse tab shows the size first, and names the biggest file left out of the copy. Measuring reads every plugin and theme file once, so the size is remembered until plugins or themes change. A site over the limit cannot start a rehearsal, and the message names what makes it big: the plugin and theme folders, or the tables. For the tables, the screen lists the biggest ones, says what leaving each out hides (sessions, logs, analytics counters, job queues), and lets you tick the ones to copy without their rows.
 
+= A site too big to copy =
+
+Over the limit, the screen offers one more button: rehearse with a sample. It holds the newest 50 posts of each type and status, the newest 50 orders, the pages checked, templates, menus and patterns, a post for each block and shortcode in use, and the images, parents and variations those posts need. The report says first that it tested a sample, and how much of the site that was. A clean result reads "No problem found in the sample", never that the update is safe. A slow database upgrade on the full tables would not show. From the command line, add `--sample` to `wp update-rehearsal bundle`.
+
 = For AI agents =
 
 On WordPress 6.9 and later, five read-only abilities list past rehearsals (by kind and verdict), read one report, plan a rehearsal of updates, a plugin to add or a plugin to remove without running it, list the checkout and forms a rehearsal can try, and give the size of a copy. Running a rehearsal needs a browser, so an agent cannot start one.
@@ -139,6 +143,10 @@ Yes: tick "Select all" in the update table. If the set turns red and holds two o
 = Does it rehearse by itself when an update appears? =
 
 Not by default. The copy runs in your browser, so a person has to open Update Rehearsal. If you turn on "Queue a rehearsal of updates that were not rehearsed yet" on the Settings tab, it starts when someone next opens that screen, after a short countdown with a Cancel button, and nowhere else. Dashboard > Updates shows a green, amber or red mark next to each rehearsed update, and can cancel a queued one. What the plugin also does: it notes when each update first showed up, lists the ones nobody rehearsed on the Update Rehearsal screen, and Tools > Site Health warns when one has waited more than 3 days (change it with the `update_rehearsal_warn_after_days` filter). A result is kept per update version, so a rehearsal by one admin counts for everyone. `wp update-rehearsal updates` shows the same list.
+
+= My site is too big to copy. Can I still rehearse? =
+
+Yes, with a sample of its content, as described under "A site too big to copy". When the plugin and theme code alone is over the limit, a sample does not help.
 
 = Is the copy exactly my site? =
 

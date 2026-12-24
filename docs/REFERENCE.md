@@ -102,6 +102,35 @@ Over the limit, the message names what makes the copy big: the biggest plugin an
 
 Under the message the screen lists the biggest tables that are not WordPress tables, each with a sentence on what leaving it out hides: sessions and carts, log screens, reports and counters, queued jobs, or "pages that read this table show no data from it". Tick the ones you can do without and press "Leave out the ticked tables and measure again". The copy keeps the table but not its rows. Tables left out this way are listed under the size with a "Copy its rows again" button, and on the Settings tab. WordPress core tables always go in full. The notes come from `update_rehearsal_table_notes`.
 
+## A sample of a big site
+
+A site over the limit can be rehearsed with part of its content. The Rehearse tab says "Too big to copy whole. Rehearse with a sample", with about how many posts and orders it would hold and its size, and one button. Under the limit nothing changes and the whole site is copied. `wp update-rehearsal bundle --sample` builds the same bundle.
+
+What goes in:
+
+- the posts behind the pages the rehearsal opens, and the front, posts, privacy policy, shop, cart, checkout and account pages
+- templates, template parts, global styles, navigation, menu items, synced patterns, custom CSS and fonts, and every post type with fewer than 200 posts
+- the newest 50 posts of each other post type and status
+- the newest post that uses each block and each registered shortcode found in post content, and each page template
+- the newest 50 orders of each order type with their refunds, items and the products in them, from the order tables or from the posts table, wherever the shop keeps them
+- what those posts hang on: parents, featured images, galleries and images named by ID, pages that menus point to, and product variations
+- their meta, terms and authors, and up to 50 of the newest comments on each post (all notes of a chosen order)
+
+The IDs are chosen once, before the export, and kept in `sample.json` in the bundle's work folder, which is removed with it. The export reads only rows with those IDs, in batches of 200. Posts, post meta, term relationships, comments, comment meta and the WooCommerce order and product lookup tables are read this way, even when they are over 10 MB. A table you left out stays without its rows. Users, terms, options and every other table go in as in a full copy, and the same personal data and secrets are replaced.
+
+If the sample is still over the limit, the 50 is halved, down to 10. After that the rehearsal is refused, with the zipped size of each table. A query that fails, or a list that cannot be read back, also refuses the rehearsal.
+
+A sample is never reported as a full pass. The report starts with the counts, a clean result reads "No problem found in the sample", and the Plugins screen, Dashboard > Updates, History, WP-CLI and abilities mark the verdict as a sample.
+
+What a sample does not show:
+
+- how long a database upgrade takes on the full tables
+- content that only an older post has, apart from blocks, shortcodes and page templates
+- a post that another one names only by an ID inside block attributes, JSON or a page builder's meta, unless its type has fewer than 200 posts
+- rows in other plugins' own tables that point to posts left out. Those tables are copied as usual, so a warning about a missing post may come from the sample
+
+The pages requested are the same as in a full copy. An old post that holds a rare block is in the copy, and is requested only when you add its address under extra pages or steps. A backup cannot be rehearsed as a sample. A queued rehearsal waits when the site is over the limit, so press the sample button to run it.
+
 ## Hooks
 
 Restoring a backup adds `update_rehearsal_updraft_dir`, `update_rehearsal_restore_capability` and the three `update_rehearsal_backup_max_*` filters, described under Restore a backup. The `update_rehearsal_rehearsal_*` actions fire for it too, with an item of type `restore`.
@@ -132,6 +161,11 @@ Restoring a backup adds `update_rehearsal_updraft_dir`, `update_rehearsal_restor
 | `update_rehearsal_update_marks` | filter | `( array $marks )`. The marks on Dashboard > Updates |
 | `update_rehearsal_warn_after_days` | filter | `( int $days )`. Days an update can wait for a rehearsal before Site Health and the screen warn. Default 3, 0 turns it off |
 | `update_rehearsal_update_seen` | action | `( array $item )`. An update of a new version showed up on the site for the first time |
+| `update_rehearsal_sample_size` | filter | `( int $size )`. Newest posts of each type and status, and newest orders, a sample starts with. Default 50, between 10 and 500 |
+| `update_rehearsal_sample_post_ids` | filter | `( int[] $ids )`. Extra posts a sample must hold. Default none |
+| `update_rehearsal_sample_full_types` | filter | `( string[] $types )`. Post types a sample copies whole. Default templates, template parts, global styles, navigation, menu items, synced patterns, custom CSS and fonts. Types with fewer than 200 posts go in whole as well |
+| `update_rehearsal_sample_tables` | filter | `( array $tables )`. Tables read by ID: name without the prefix => `array( column, list )`, where the list is `posts`, `comments`, `orders` or `items`. A column the table does not have refuses the rehearsal |
+| `update_rehearsal_sample_chosen` | action | `( array $counts )`. What a sample holds was chosen: `posts`, `posts_total`, `orders`, `orders_total`, `comments`, `comments_total`, `size` |
 | `update_rehearsal_bisect_runs` | filter | `( int $runs )`. Most extra copies the search for the breaking update may start. Default 8, 0 turns it off, at most 20 |
 | `update_rehearsal_dropins_to_skip` | filter | `( string[] $files )`. Drop-ins left out. Default `object-cache.php`, `advanced-cache.php`, `db.php`. `db.php` always stays out |
 | `update_rehearsal_skipped_paths` | filter | `( string[] $patterns )`. Files and folders never copied from plugins and themes. A name or shell pattern matches anywhere; a leading slash matches from the top of the plugin or theme folder. Default `.git`, `.svn`, `.hg`, `.github`, `.wordpress-org`, `node_modules`, `.DS_Store`, `*.zip`, `/tests`, `/test`, `error_log`, `*.log`, `.env*`, `*.sql`, `*.bak`, `*.sqlite`, `wp-config*.php`, `.htpasswd` |
@@ -254,7 +288,7 @@ Running a rehearsal needs a browser, because the copy runs in WordPress Playgrou
 wp update-rehearsal estimate [--fresh] [--format=table|csv|json|yaml]
 wp update-rehearsal updates [--format=table|csv|json|yaml|count]
 wp update-rehearsal search <term> [--format=table|csv|json|yaml|ids]
-wp update-rehearsal bundle [--output=<file>] [--updates=all|none|<keys>] [--add=<slugs>] [--remove=<plugins>] [--delete=<plugins>] [--backup=<id>] [--php=<version>]
+wp update-rehearsal bundle [--output=<file>] [--updates=all|none|<keys>] [--add=<slugs>] [--remove=<plugins>] [--delete=<plugins>] [--backup=<id>] [--sample] [--php=<version>]
 wp update-rehearsal backups [--format=table|csv|json|yaml|ids|count]
 wp update-rehearsal queue [--cancel] [--format=table|csv|json|yaml|count]
 wp update-rehearsal checks [--user=<user>] [--format=table|csv|json|yaml|count]
@@ -287,7 +321,7 @@ Everything under `update-rehearsal/v1` needs the rehearsal capability on the mai
 | `GET /plugins/search?q=<words>` | Searches WordPress.org for a plugin to add. Needs `install_plugins` too |
 | `POST /queue` | Starts or cancels the queued rehearsal. Body: `action` (`start` or `cancel`), `keys` (empty means all) |
 | `POST /skip-tables` | Leaves tables out of the copy, or copies them again, and returns the new size. Body: `add`, `remove` (table names). Only tables that exist and are not WordPress core tables count |
-| `POST /bundles` | Starts a bundle. Body: `items` (update keys, `install:<slug>`, `deactivate:<file>` or `delete:<file>`), `php`. 413 when the site is over the cap, 403 for an item the person may not do for real, 400 for mixed kinds |
+| `POST /bundles` | Starts a bundle. Body: `items` (update keys, `install:<slug>`, `deactivate:<file>` or `delete:<file>`), `php`, `sample` (copy a sample when the site is over the cap). 413 when the site is over the cap, 403 for an item the person may not do for real, 400 for mixed kinds |
 | `POST /bundles/<id>/step` | Runs the next build step and returns the progress |
 | `GET /bundles/<id>/file?name=<file>` | Streams one bundle file. Only the person who started the bundle can read it |
 | `DELETE /bundles/<id>` | Removes the bundle folder |
@@ -298,7 +332,7 @@ Everything under `update-rehearsal/v1` needs the rehearsal capability on the mai
 
 | File | Contents |
 | --- | --- |
-| `manifest.json` | WordPress and PHP versions, the table prefix, the home and uploads URLs, plugins and themes with versions, which tables went in full, the `kind` (`update`, `add` or `remove`), the items, the roles the copy needs users for, and the pages to check |
+| `manifest.json` | WordPress and PHP versions, the table prefix, the home and uploads URLs, plugins and themes with versions, which tables went in full, `sample` (the counts, or null), the `kind` (`update`, `add` or `remove`), the items, the roles the copy needs users for, and the pages to check |
 | `part-NNN.zip` | `database/NNN.sql` (one statement per line, each table starting with `-- table: <name>`) and the code under `wp-content/` |
 | `updates/<type>-<slug>.zip` | The update packages, and the packages of plugins to add. A removal has none |
 | `rehearsal/setup.php`, `rehearsal/apply.php`, `rehearsal/operate.php`, `rehearsal/inspect.php`, `rehearsal/mu-plugin.php` | The PHP that runs inside Playground. `operate.php` turns plugins on and off and deletes them, `inspect.php` reads what the copy holds. None of it runs on your site |

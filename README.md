@@ -44,6 +44,7 @@ Updating a plugin, a theme, WordPress or the PHP version on a live site is a gam
 - **Each page before and after**: status, response time, new errors, a diff of the visible text and elements, and a side by side visual compare
 - **A safe copy**: no transients, sessions or application passwords; emails, phone numbers, IP addresses and secret-looking option values replaced (the readme lists exactly what is replaced and what is kept); no uploads; and the copy sends no email, runs no cron and makes no outgoing requests
 - **Size first**: the screen shows how big the copy is once zipped, and refuses a site over the 100 MB limit, naming the biggest tables and plugin folders. Tick the tables you can do without (logs, sessions, analytics) and it says what leaving each one out hides
+- **A sample for a site too big to copy**: over the limit, one button rehearses with the newest posts and orders, the pages checked and what they use. The report says it was a sample and how much it held, and a clean result reads "No problem found in the sample"
 - **Update, install or deactivate for real** links that ask first under amber or red and name the problems (a plain link under red), one Download report control for JSON and HTML, a warning before you leave a run and a History entry when you did, "Rehearsed 2 hours ago: green" on the Plugins screen
 - WP-CLI, a bundle for @wp-playground/cli in CI, abilities for AI agents, and a hook for every default
 
@@ -73,6 +74,8 @@ wp update-rehearsal show 42
 
 # The same copy in @wp-playground/cli, for CI
 wp update-rehearsal bundle --output=bundle.zip
+# Over the size limit: copy a sample of the content
+wp update-rehearsal bundle --sample --output=bundle.zip
 wp update-rehearsal backups
 wp update-rehearsal bundle --backup=<id> --output=restore.zip
 wp update-rehearsal bundle --add=hello-dolly --output=bundle.zip
@@ -125,7 +128,7 @@ src/
 ├── TestUrls.php          the pages to check
 ├── Checks.php            the checkout and forms a person may rehearse (lists only)
 ├── SmokeTest.php         Axle Smoke Test's key URLs and rules, guarded calls
-├── Bundle/               database export, Scrub.php (what the copy replaces), code, size estimate, step-by-step builder, Playground scripts (checks.php runs the checkout and forms in the copy)
+├── Bundle/               database export, Scrub.php (what the copy replaces), code, size estimate, Sample.php (what a sample holds), step-by-step builder, Playground scripts (checks.php runs the checkout and forms in the copy)
 ├── Restore/              UpdraftPlus sets, SQL and serialized text readers, the bundle pieces of a backup
 ├── Rehearsals.php        stored reports
 ├── Report.php            cleaning a report from the browser, the verdict filter
@@ -155,7 +158,7 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | | Plugin | What it does |
 | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-page-template-usage/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Page Template Usage](https://github.com/aryanjasala/axle-page-template-usage) | See which template every page uses, and fix the pages on a missing template |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-staging-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Staging Guard](https://github.com/aryanjasala/axle-staging-guard) | Stops staging copies from emailing real people, calling live APIs or getting indexed |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-staging-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Staging Guard](https://github.com/aryanjasala/axle-staging-guard) | Stops staging copies from emailing real people or getting indexed, and can block live API calls |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-category-tag-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Category & Tag Trash](https://github.com/aryanjasala/axle-category-tag-trash) | A trash for categories, tags and custom terms, with undo and full restore |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-read-only-mode/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Read-Only Mode](https://github.com/aryanjasala/axle-read-only-mode) | Read-only mode for WordPress during migrations and deploys |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-block-restore/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Block Restore](https://github.com/aryanjasala/axle-block-restore) | Restore a single block from an old revision, not the whole post |
@@ -169,7 +172,7 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Templates, patterns, navigation menus, fonts and deleted users go to a trash first, with their original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, merge a theme update into them, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
