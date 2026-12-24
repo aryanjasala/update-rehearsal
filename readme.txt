@@ -4,7 +4,7 @@ Tags: updates, staging, playground, php upgrade, testing
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -195,6 +195,10 @@ The bundle is built in an update-rehearsal folder inside your uploads folder, ea
 7. A report with the checkout and a form: each step before and after, and the step that broke.
 
 == Changelog ==
+
+= 1.4.0 =
+* New: rehearse with a sample when a site is too big to copy whole
+* Fix: remove data from every site on multisite uninstall
 
 = 1.3.0 =
 * New: mark rehearsed updates and queue new ones
