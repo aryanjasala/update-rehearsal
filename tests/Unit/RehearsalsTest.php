@@ -96,6 +96,18 @@ final class RehearsalsTest extends PluginTestCase {
 		Ledger::note( str_repeat( 'b', 32 ), $user, array( array( 'key' => 'plugin:shop-kit/shop-kit.php', 'to' => '2.1' ) ), '8.4' );
 	}
 
+	public function test_a_sample_bundle_marks_the_verdict_whatever_the_browser_says(): void {
+		$this->built();
+		Ledger::sample( str_repeat( 'b', 32 ), array( 'posts' => 50, 'posts_total' => 300, 'size' => 50 ) );
+		$rehearsals = new Rehearsals();
+
+		$saved = $rehearsals->save( $this->report(), 1 );
+
+		$this->assertSame( 300, $saved['report']['sample']['posts_total'] );
+		$this->assertStringContainsString( '(sample)', $saved['title'] );
+		$this->assertTrue( $rehearsals->latest( 'plugin:shop-kit/shop-kit.php' )['sample'] );
+	}
+
 	public function test_a_report_for_a_bundle_the_server_built_is_remembered(): void {
 		$this->built();
 		$saved = ( new Rehearsals() )->save( $this->report(), 1 );

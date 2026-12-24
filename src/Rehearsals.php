@@ -59,6 +59,11 @@ class Rehearsals implements Service {
 	 */
 	public function save( array $report, int $user_id ) {
 		$report = Report::sanitize( $report );
+		// Whether the copy was a sample is what the server built, not what the browser says.
+		$sample = Bundle\Ledger::sample_of( (string) ( $report['bundle']['id'] ?? '' ), $user_id );
+		if ( $sample ) {
+			$report = Report::sanitize( array( 'sample' => $sample ) + $report );
+		}
 		// Only a report that matches a bundle this site built for this person counts as a verdict.
 		$report['verified'] = Ledger::proves( $report, $user_id );
 		$id                 = wp_insert_post(
@@ -245,6 +250,7 @@ class Rehearsals implements Service {
 			'when'     => $item['when'] ?? '',
 			'user'     => $item['user'],
 			'verdict'  => $item['verdict'],
+			'sample'   => ! empty( $report['sample'] ),
 			'status'   => (string) ( $report['status'] ?? '' ),
 			'kind'     => (string) ( $report['kind'] ?? Operations::kind( (array) ( $report['items'] ?? array() ) ) ),
 			'items'    => (array) ( $report['items'] ?? array() ),
@@ -280,7 +286,7 @@ class Rehearsals implements Service {
 	 *
 	 * @param string $key Update key, e.g. plugin:akismet/akismet.php.
 	 * @param string $to  The version on offer now. A rehearsal of another version does not count.
-	 * @return array{id: int, verdict: string, time: int, to: string, user: string}|null
+	 * @return array{id: int, verdict: string, time: int, to: string, sample: bool, user: string}|null
 	 */
 	public function latest( string $key, string $to = '' ): ?array {
 		$latest = get_option( self::LATEST_OPTION, array() );
@@ -296,6 +302,7 @@ class Rehearsals implements Service {
 			'verdict' => (string) $entry['verdict'],
 			'time'    => (int) $entry['time'],
 			'to'      => (string) $entry['to'],
+			'sample'  => ! empty( $entry['sample'] ),
 			'user'    => $user ? (string) $user->user_login : '',
 		);
 	}
@@ -351,6 +358,7 @@ class Rehearsals implements Service {
 				'verdict' => $report['verdict'],
 				'time'    => time(),
 				'to'      => $to,
+				'sample'  => ! empty( $report['sample'] ),
 			);
 		}
 

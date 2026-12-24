@@ -116,6 +116,15 @@ final class Report {
 				'max'  => 50,
 			),
 		),
+		'sample'      => array(
+			'posts'          => 'int',
+			'posts_total'    => 'int',
+			'orders'         => 'int',
+			'orders_total'   => 'int',
+			'comments'       => 'int',
+			'comments_total' => 'int',
+			'size'           => 'int',
+		),
 		'not_covered' => array(
 			'list' => array(
 				'id'     => 'key',
@@ -257,6 +266,7 @@ final class Report {
 		$clean           = self::clean( $report, self::SHAPE );
 		$clean['status'] = 'failed' === $clean['status'] ? 'failed' : 'finished';
 		$clean['kind']   = Operations::kind( (array) $clean['items'] );
+		$clean['sample'] = $clean['sample']['size'] ? $clean['sample'] : null;
 		if ( 'failed' === $clean['status'] ) {
 			$clean['verdict'] = '';
 			return $clean;
@@ -296,7 +306,39 @@ final class Report {
 			$parts[] = sprintf( __( 'PHP %1$s to %2$s', 'update-rehearsal' ), $report['php']['from'], $report['php']['to'] );
 		}
 
-		return $parts ? implode( ', ', $parts ) : __( 'Rehearsal', 'update-rehearsal' );
+		$title = $parts ? implode( ', ', $parts ) : __( 'Rehearsal', 'update-rehearsal' );
+
+		return self::marked( $title, ! empty( $report['sample'] ) );
+	}
+
+	/**
+	 * A title or a verdict word, marked when only a sample of the content was tested.
+	 *
+	 * @param string $text   Title or word.
+	 * @param bool   $sample Whether it was a sample.
+	 * @return string
+	 */
+	public static function marked( string $text, bool $sample ): string {
+		/* translators: %s: a rehearsal title or a verdict such as "green". */
+		return $sample ? sprintf( __( '%s (sample)', 'update-rehearsal' ), $text ) : $text;
+	}
+
+	/**
+	 * What a sample held, in one sentence.
+	 *
+	 * @param array $sample Counts: posts, posts_total, orders, orders_total.
+	 * @return string
+	 */
+	public static function sample_line( array $sample ): string {
+		$posts = number_format_i18n( (int) ( $sample['posts'] ?? 0 ) );
+		$total = number_format_i18n( (int) ( $sample['posts_total'] ?? 0 ) );
+		if ( empty( $sample['orders_total'] ) ) {
+			/* translators: 1: posts tested, 2: all posts. */
+			return sprintf( __( 'Tested on a sample: %1$s of %2$s posts.', 'update-rehearsal' ), $posts, $total );
+		}
+
+		/* translators: 1: posts tested, 2: all posts, 3: orders tested, 4: all orders. */
+		return sprintf( __( 'Tested on a sample: %1$s of %2$s posts and %3$s of %4$s orders.', 'update-rehearsal' ), $posts, $total, number_format_i18n( (int) ( $sample['orders'] ?? 0 ) ), number_format_i18n( (int) $sample['orders_total'] ) );
 	}
 
 	/**

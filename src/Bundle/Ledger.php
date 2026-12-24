@@ -51,6 +51,33 @@ final class Ledger {
 	}
 
 	/**
+	 * Notes that a bundle holds only part of the content.
+	 *
+	 * @param string $id     Bundle ID.
+	 * @param array  $counts What the sample holds, out of how much.
+	 */
+	public static function sample( string $id, array $counts ): void {
+		$ledger = self::entries();
+		if ( isset( $ledger[ $id ] ) ) {
+			$ledger[ $id ]['sample'] = $counts;
+			update_option( self::OPTION, $ledger, false );
+		}
+	}
+
+	/**
+	 * What the sample in a person's bundle holds.
+	 *
+	 * @param string $id      Bundle ID.
+	 * @param int    $user_id Who asks.
+	 * @return array|null Null when the bundle was not a sample, or is not theirs.
+	 */
+	public static function sample_of( string $id, int $user_id ): ?array {
+		$entry = self::entries()[ $id ] ?? null;
+
+		return is_array( $entry ) && (int) $entry['user'] === $user_id && ! empty( $entry['sample'] ) ? (array) $entry['sample'] : null;
+	}
+
+	/**
 	 * Whether a report matches a bundle this site built for that person.
 	 *
 	 * @param array $report  Cleaned report.

@@ -8,6 +8,7 @@
 namespace AryanX\Axle\UpdateRehearsal\Bundle;
 
 use AryanX\Axle\UpdateRehearsal\Limits;
+use AryanX\Axle\UpdateRehearsal\Report;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -47,6 +48,18 @@ final class Coverage {
 				'detail' => __( 'WP-Cron does not run in the copy, so imports, backups and other background jobs are not tried.', 'update-rehearsal' ),
 			),
 		);
+
+		$counts = (array) ( $job['sample']['counts'] ?? array() );
+		if ( $counts ) {
+			array_unshift(
+				$notes,
+				array(
+					'id'     => 'sample',
+					'label'  => __( 'Only a sample of the content', 'update-rehearsal' ),
+					'detail' => Report::sample_line( $counts ) . ' ' . __( 'The rest was not tested, and a database upgrade that takes long on the full tables was not measured. Tables of other plugins are copied as usual and may point to posts that are not in the copy, so a warning about a missing post may be caused by the sample.', 'update-rehearsal' ),
+				)
+			);
+		}
 
 		$skip = Limits::dropins_to_skip();
 		$left = array();
