@@ -91,7 +91,7 @@ final class UpdatesScreen implements Service {
 	/**
 	 * One mark per pending update.
 	 *
-	 * @return array<int, array{type: string, id: string, to: string, verdict: string, text: string, url: string, cancelUrl: string, cancelText: string}>
+	 * @return array<int, array{type: string, id: string, to: string, verdict: string, text: string, url: string, cancelUrl: string, cancelText: string, sample: bool}>
 	 */
 	public function marks(): array {
 		$queued = array_column( $this->queue->items(), 'key' );
@@ -107,15 +107,17 @@ final class UpdatesScreen implements Service {
 				'url'        => Page::url( array( 'rehearse' => $item['key'] ) ),
 				'cancelUrl'  => '',
 				'cancelText' => '',
+				'sample'     => false,
 			);
 			if ( $latest ) {
+				$mark['sample']  = ! empty( $latest['sample'] );
 				$mark['verdict'] = (string) $latest['verdict'];
 				$mark['url']     = Page::url( array( 'rehearsal' => $latest['id'] ) );
 				$mark['text']    = sprintf(
 					/* translators: 1: time span such as "2 hours", 2: green, amber or red. */
 					__( 'Rehearsed %1$s ago: %2$s.', 'update-rehearsal' ),
 					human_time_diff( (int) $latest['time'] ),
-					Report::verdict_label( $latest['verdict'] )
+					Report::marked( Report::verdict_label( $latest['verdict'] ), ! empty( $latest['sample'] ) )
 				);
 			} elseif ( in_array( $item['key'], $queued, true ) ) {
 				$mark['text']       = __( 'Queued: it starts when Update Rehearsal is next opened.', 'update-rehearsal' );
@@ -129,7 +131,7 @@ final class UpdatesScreen implements Service {
 		/**
 		 * Filters the marks shown on Dashboard > Updates.
 		 *
-		 * @param array[] $marks Each with type, id, to, verdict, text, url, cancelUrl and cancelText.
+		 * @param array[] $marks Each with type, id, to, verdict, text, url, cancelUrl, cancelText and sample.
 		 */
 		return array_values( (array) apply_filters( 'update_rehearsal_update_marks', $marks ) );
 	}

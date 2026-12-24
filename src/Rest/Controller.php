@@ -193,6 +193,10 @@ final class Controller implements Service {
 						'type'    => 'string',
 						'default' => '',
 					),
+					'sample' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
 					'backup' => array(
 						'type'    => 'string',
 						'default' => '',
@@ -341,11 +345,14 @@ final class Controller implements Service {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function create_bundle( $request ) {
-		$args   = array(
+		$args = array(
 			'items' => (array) $request->get_param( 'items' ),
 			'php'   => (string) $request->get_param( 'php' ),
 			'user'  => get_current_user_id(),
 		);
+		if ( $request->get_param( 'sample' ) ) {
+			$args['sample'] = true;
+		}
 		$backup = (string) $request->get_param( 'backup' );
 		if ( '' !== $backup ) {
 			$args['backup'] = $backup;

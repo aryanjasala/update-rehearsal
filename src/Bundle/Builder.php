@@ -89,6 +89,20 @@ class Builder {
 	private ?array $files = null;
 
 	/**
+	 * Chooses what goes into a sample.
+	 *
+	 * @var Sample
+	 */
+	private Sample $sample;
+
+	/**
+	 * The sample lists of the current job, read once per request.
+	 *
+	 * @var array|null
+	 */
+	private ?array $ids = null;
+
+	/**
 	 * Reads backups, when the bundle is built from one.
 	 *
 	 * @var Restorer|null
@@ -114,12 +128,13 @@ class Builder {
 		$this->estimate = $estimate;
 		$this->urls     = $urls;
 		$this->restorer = $restorer;
+		$this->sample   = new Sample( $urls );
 	}
 
 	/**
 	 * Starts a bundle.
 	 *
-	 * @param array  $args    items (update keys), php (PHP version for the copy after the update), user, or backup (set ID) to rehearse a restore.
+	 * @param array  $args    items (update keys), php (PHP version for the copy after the update), user, sample (copy part of the content when the site is over the limit), or backup (set ID) to rehearse a restore.
 	 * @param string $context browser for a rehearsal, cli for `wp update-rehearsal bundle`.
 	 * @return array|\WP_Error Progress of the new bundle.
 	 */
@@ -128,12 +143,17 @@ class Builder {
 			return new \WP_Error( 'update_rehearsal_no_zip', __( 'Update Rehearsal needs the PHP zip extension (ZipArchive), and this server does not have it. Ask your host to turn it on.', 'update-rehearsal' ), array( 'status' => 500 ) );
 		}
 
+		if ( '' !== (string) ( $args['backup'] ?? '' ) && ! empty( $args['sample'] ) ) {
+			return new \WP_Error( 'update_rehearsal_sample_backup', __( 'A backup cannot be rehearsed as a sample: part of a backup says nothing about the whole backup.', 'update-rehearsal' ), array( 'status' => 400 ) );
+		}
 		if ( '' !== (string) ( $args['backup'] ?? '' ) ) {
 			return $this->create_from_backup( (string) $args['backup'], (int) ( $args['user'] ?? get_current_user_id() ), $context );
 		}
 
 		$estimate = $this->estimate->get();
-		if ( $estimate['over_limit'] ) {
+		// Under the limit everything is copied, sample or not. A sample cannot make the code smaller.
+		$sampled = ! empty( $args['sample'] ) && $estimate['over_limit'] && (int) $estimate['code_packed'] < (int) $estimate['max_bytes'];
+		if ( $estimate['over_limit'] && ! $sampled ) {
 			return new \WP_Error(
 				'update_rehearsal_too_big',
 				$estimate['message'],
@@ -176,6 +196,15 @@ class Builder {
 			return new \WP_Error( 'update_rehearsal_bad_php', sprintf( __( 'PHP %s is not one of the versions the copy can run.', 'update-rehearsal' ), $php ), array( 'status' => 400 ) );
 		}
 
+		$plan = $this->database->plan();
+		if ( $sampled ) {
+			try {
+				$plan = Sample::plan( $plan );
+			} catch ( \RuntimeException $e ) {
+				return new \WP_Error( 'update_rehearsal_sample', $e->getMessage(), array( 'status' => 500 ) );
+			}
+		}
+
 		$id = $this->new_folder();
 		if ( is_wp_error( $id ) ) {
 			return $id;
@@ -183,13 +212,13 @@ class Builder {
 		$dir = $this->dir( $id );
 
 		$tables = array();
-		foreach ( $this->database->plan() as $name => $table ) {
+		foreach ( $plan as $name => $table ) {
 			$tables[] = array(
 				'name'    => $name,
 				'mode'    => $table['mode'],
 				'started' => false,
 				'cursor'  => null,
-			);
+			) + ( isset( $table['sample'] ) ? array( 'sample' => $table['sample'] ) : array() );
 		}
 		$files = $this->code->files();
 		Files::write( $dir . 'files.json', (string) wp_json_encode( $files ) );
@@ -214,6 +243,10 @@ class Builder {
 			'estimate'     => $estimate['total_bytes'],
 			'error'        => '',
 		);
+		if ( $sampled ) {
+			$job['phase']  = 'sample';
+			$job['sample'] = array( 'code_packed' => (int) $estimate['code_packed'] );
+		}
 		return $this->start( $job );
 	}
 
@@ -348,7 +381,9 @@ class Builder {
 
 		$deadline = microtime( true ) + Limits::step_seconds();
 		try {
-			if ( 'scan' === $job['phase'] && $this->restorer ) {
+			if ( 'sample' === $job['phase'] ) {
+				$this->choose( $job, $deadline );
+			} elseif ( 'scan' === $job['phase'] && $this->restorer ) {
 				$this->restorer->scan( $job, $deadline );
 			} elseif ( in_array( $job['phase'], array( 'database', 'code' ), true ) ) {
 				$this->part( $job, $deadline );
@@ -379,6 +414,24 @@ class Builder {
 		}
 
 		return $this->progress( $job );
+	}
+
+	/**
+	 * Chooses the sample, over as many steps as it takes.
+	 *
+	 * @param array $job      Job, changed in place.
+	 * @param float $deadline When to stop.
+	 */
+	private function choose( array &$job, float $deadline ): void {
+		if ( ! $this->sample->step( $job['sample'], $this->database->plan(), $this->dir( $job['id'] ), $deadline, (int) $job['sample']['code_packed'] ) ) {
+			return;
+		}
+		$job['phase'] = 'database';
+		// The pages the sample was chosen for, so a post published meanwhile is not requested without being in the copy.
+		$job['test_urls'] = $this->urls->all();
+		if ( 'browser' === $job['context'] ) {
+			Ledger::sample( $job['id'], $job['sample']['counts'] );
+		}
 	}
 
 	/**
@@ -603,14 +656,21 @@ class Builder {
 			$job['tables'][ $index ]['started'] = true;
 			$sql                                = $this->database->create_statements( $table['name'] );
 			if ( 'full' === $table['mode'] ) {
-				$job['tables'][ $index ]['cursor'] = $this->database->start_cursor( $table['name'] );
+				$job['tables'][ $index ]['cursor'] = isset( $table['sample'] )
+					? $this->database->sample_cursor( $table['name'], $table['sample']['column'] )
+					: $this->database->start_cursor( $table['name'] );
 			} else {
 				++$job['table'];
 			}
 			return $sql;
 		}
 
-		$chunk                             = $this->database->export_rows( $table['name'], (array) $table['cursor'], Limits::rows_per_query() );
+		if ( isset( $table['sample'] ) ) {
+			$this->ids = $this->ids ?? Sample::read( $this->dir( $job['id'] ) );
+			$chunk     = $this->database->export_rows( $table['name'], (array) $table['cursor'], Limits::rows_per_query(), $this->ids[ $table['sample']['list'] ] );
+		} else {
+			$chunk = $this->database->export_rows( $table['name'], (array) $table['cursor'], Limits::rows_per_query() );
+		}
 		$job['tables'][ $index ]['cursor'] = $chunk['cursor'];
 		if ( null === $chunk['cursor'] ) {
 			++$job['table'];
@@ -685,6 +745,7 @@ class Builder {
 		Files::write( $dir . 'blueprint-before.json', (string) wp_json_encode( Scripts::blueprint( $manifest, false ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 		Files::write( $dir . 'manifest.json', (string) wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 		Files::remove( $dir . 'files.json' );
+		Files::remove( $dir . Sample::FILE );
 
 		/**
 		 * Fires when a bundle is ready.
@@ -739,7 +800,7 @@ class Builder {
 			$updates[] = $item;
 		}
 
-		$test_urls = $this->urls->all();
+		$test_urls = $job['test_urls'] ?? $this->urls->all();
 
 		return array(
 			'format'         => 1,
@@ -776,6 +837,7 @@ class Builder {
 				'code'     => $job['code_bytes'],
 				'packed'   => (int) ( $job['packed_bytes'] ?? 0 ),
 			),
+			'sample'         => $job['sample']['counts'] ?? null,
 			'not_covered'    => Coverage::notes( $job ),
 			'files'          => $this->public_files( $job ),
 		);
@@ -795,6 +857,10 @@ class Builder {
 			case 'scan':
 				$percent = 1;
 				$message = __( 'Reading the backup', 'update-rehearsal' );
+				break;
+			case 'sample':
+				$percent = 1;
+				$message = __( 'Choosing what goes into the sample', 'update-rehearsal' );
 				break;
 			case 'database':
 				$percent = 45 * $job['table'] / $tables;

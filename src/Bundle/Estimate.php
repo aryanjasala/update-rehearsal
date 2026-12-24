@@ -50,7 +50,7 @@ class Estimate {
 	 *                      gives a pending estimate instead, so a screen can load
 	 *                      fast and ask for the rest afterwards.
 	 * @param bool $fresh   Measure the code again even when a measurement is stored.
-	 * @return array{database_bytes: int, database_packed: int, code_bytes: int, code_packed: int, raw_bytes: int, total_bytes: int, max_bytes: int, over_limit: bool, pending: bool, measured: int, threshold: int, tables: array[], biggest: array[], excluded: array[], folders: array[], skipped_file: array{name: string, bytes: int}|null, inactive: bool, message: string}
+	 * @return array{database_bytes: int, database_packed: int, code_bytes: int, code_packed: int, raw_bytes: int, total_bytes: int, max_bytes: int, over_limit: bool, pending: bool, measured: int, threshold: int, tables: array[], biggest: array[], excluded: array[], folders: array[], skipped_file: array{name: string, bytes: int}|null, inactive: bool, message: string, sample: array{posts: int, posts_total: int, orders: int, orders_total: int, bytes: int}|null}
 	 */
 	public function get( bool $measure = true, bool $fresh = false ): array {
 		$tables   = array();
@@ -130,9 +130,13 @@ class Estimate {
 			'skipped_file'    => $skipped,
 			'inactive'        => $this->code->includes_inactive(),
 			'message'         => '',
+			'sample'          => null,
 		);
 
 		$estimate['message'] = $estimate['over_limit'] ? self::over_limit_message( $estimate ) : '';
+		if ( $estimate['over_limit'] ) {
+			$estimate['sample'] = Sample::estimate( $this->database->plan(), $estimate['code_packed'], $max );
+		}
 
 		return $estimate;
 	}

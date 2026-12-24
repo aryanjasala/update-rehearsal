@@ -506,3 +506,11 @@
 .axle-scroll {
 	position: relative;
 }
+
+.urh-sample-offer {
+	margin: 12px 0;
+}
+
+.urh-sample-badge {
+	margin-inline-start: 6px;
+}

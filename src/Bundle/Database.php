@@ -279,15 +279,39 @@ class Database {
 	}
 
 	/**
+	 * Where the first read of a sampled table starts: only the rows whose column holds one of the chosen IDs.
+	 *
+	 * The order starts with that column, so the database reads the chosen rows through its index.
+	 *
+	 * @param string $table  Table name.
+	 * @param string $column Column with the ID.
+	 * @return array{match: string, at: int, keys: string[]}
+	 */
+	public function sample_cursor( string $table, string $column ): array {
+		$keys = $this->key_columns( $table );
+
+		return array(
+			'match' => $column,
+			'at'    => 0,
+			'keys'  => $keys ? array_values( array_unique( array_merge( array( $column ), $keys ) ) ) : array(),
+		);
+	}
+
+	/**
 	 * Exports the next rows of a table.
 	 *
 	 * @param string $table  Table name.
 	 * @param array  $cursor Where the last call stopped: key (column), after (value) or offset.
 	 * @param int    $limit  Rows to read.
+	 * @param int[]  $ids    The chosen IDs, for a cursor from sample_cursor().
 	 * @return array{sql: string, rows: int, cursor: array|null} cursor is null when the table is done.
 	 */
-	public function export_rows( string $table, array $cursor, int $limit ): array {
+	public function export_rows( string $table, array $cursor, int $limit, array $ids = array() ): array {
 		global $wpdb;
+
+		if ( isset( $cursor['match'] ) ) {
+			return $this->export_sample_rows( $table, $cursor, $limit, $ids );
+		}
 
 		$key  = (string) ( $cursor['key'] ?? '' );
 		$keys = array_values( array_filter( array_map( 'strval', (array) ( $cursor['keys'] ?? array() ) ) ) );
@@ -322,6 +346,18 @@ class Database {
 				: array( 'offset' => (int) ( $cursor['offset'] ?? 0 ) + count( $rows ) ) );
 		}
 
+		return $this->chunk( $table, $rows, $next );
+	}
+
+	/**
+	 * The statements for rows just read, filtered and scrubbed.
+	 *
+	 * @param string     $table Table name.
+	 * @param array      $rows  Rows read.
+	 * @param array|null $next  Cursor of the next read.
+	 * @return array{sql: string, rows: int, cursor: array|null}
+	 */
+	private function chunk( string $table, array $rows, ?array $next ): array {
 		$scrub = $this->settings->scrub_users();
 		$kept  = array();
 		foreach ( $rows as $row ) {
@@ -335,6 +371,95 @@ class Database {
 			'rows'   => count( $kept ),
 			'cursor' => $next,
 		);
+	}
+
+	/**
+	 * The next rows of a sampled table, for one batch of IDs at a time.
+	 *
+	 * @param string $table  Table name.
+	 * @param array  $cursor From sample_cursor() or the last call.
+	 * @param int    $limit  Rows to read.
+	 * @param int[]  $ids    The chosen IDs.
+	 * @return array{sql: string, rows: int, cursor: array|null}
+	 * @throws \RuntimeException When the rows cannot be read.
+	 */
+	private function export_sample_rows( string $table, array $cursor, int $limit, array $ids ): array {
+		global $wpdb;
+
+		$at    = (int) ( $cursor['at'] ?? 0 );
+		$batch = array_slice( $ids, $at, Sample::BATCH );
+		if ( ! $batch ) {
+			return $this->chunk( $table, array(), null );
+		}
+
+		$keys  = array_values( array_map( 'strval', (array) ( $cursor['keys'] ?? array() ) ) );
+		$after = array_values( array_map( 'strval', (array) ( $cursor['after'] ?? array() ) ) );
+		$sql   = 'SELECT * FROM %i WHERE %i IN (' . implode( ',', array_fill( 0, count( $batch ), '%d' ) ) . ')';
+		$args  = array_merge( array( $table, (string) $cursor['match'] ), $batch );
+		$order = $keys ? $keys : $this->columns( $table );
+		if ( $keys && count( $after ) === count( $keys ) ) {
+			$holders = implode( ',', array_fill( 0, count( $keys ), '%i' ) );
+			$sql    .= ' AND (' . $holders . ') > (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ')';
+			$args    = array_merge( $args, $keys, $after );
+		}
+		if ( $order ) {
+			$sql .= ' ORDER BY ' . implode( ',', array_fill( 0, count( $order ), '%i' ) );
+			$args = array_merge( $args, $order );
+		}
+		$sql   .= ' LIMIT %d, %d';
+		$offset = $keys ? 0 : (int) ( $cursor['offset'] ?? 0 );
+		$args   = array_merge( $args, array( $offset, $limit ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Export reads rows in batches; the placeholders are built from the ID batch and key columns.
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
+		if ( ! is_array( $rows ) || '' !== (string) $wpdb->last_error ) {
+			/* translators: 1: table name, 2: database error. */
+			throw new \RuntimeException( esc_html( sprintf( __( 'Could not read the sample from %1$s, so nothing was rehearsed: %2$s', 'update-rehearsal' ), $table, $wpdb->last_error ) ) );
+		}
+
+		$next = $cursor;
+		unset( $next['after'], $next['offset'] );
+		if ( count( $rows ) >= $limit ) {
+			if ( $keys ) {
+				$last          = end( $rows );
+				$next['after'] = array_map(
+					static function ( string $column ) use ( $last ): string {
+						return (string) $last[ $column ];
+					},
+					$keys
+				);
+			} else {
+				$next['offset'] = $offset + count( $rows );
+			}
+		} else {
+			$next['at'] = $at + Sample::BATCH;
+			if ( $next['at'] >= count( $ids ) ) {
+				$next = null;
+			}
+		}
+
+		return $this->chunk( $table, $rows, $next );
+	}
+
+	/**
+	 * A table's column names.
+	 *
+	 * @param string $table Table name.
+	 * @return string[]
+	 */
+	private function columns( string $table ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Export reads the live schema.
+		$info  = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table ), ARRAY_A );
+		$names = array();
+		foreach ( is_array( $info ) ? $info : array() as $column ) {
+			if ( '' !== (string) ( $column['Field'] ?? '' ) ) {
+				$names[] = (string) $column['Field'];
+			}
+		}
+
+		return $names;
 	}
 
 	/**
@@ -374,16 +499,9 @@ class Database {
 	private function offset_rows( string $table, int $offset, int $limit ): ?array {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Export reads the live schema.
-		$info  = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table ), ARRAY_A );
-		$names = array();
-		foreach ( is_array( $info ) ? $info : array() as $column ) {
-			if ( '' !== (string) ( $column['Field'] ?? '' ) ) {
-				$names[] = (string) $column['Field'];
-			}
-		}
-		$sql  = 'SELECT * FROM %i';
-		$args = array( $table );
+		$names = $this->columns( $table );
+		$sql   = 'SELECT * FROM %i';
+		$args  = array( $table );
 		if ( array() !== $names ) {
 			$sql .= ' ORDER BY ' . implode( ',', array_fill( 0, count( $names ), '%i' ) );
 			$args = array_merge( $args, $names );

@@ -149,6 +149,9 @@ final class Command {
 		if ( 'table' === $format ) {
 			if ( $estimate['over_limit'] ) {
 				\WP_CLI::warning( $line . ' ' . $estimate['message'] );
+				if ( ! empty( $estimate['sample'] ) ) {
+					\WP_CLI::log( sprintf( 'A sample: about %1$s of %2$s posts and %3$s of %4$s orders, %5$s once zipped. Build it with `wp update-rehearsal bundle --sample`.', number_format_i18n( $estimate['sample']['posts'] ), number_format_i18n( $estimate['sample']['posts_total'] ), number_format_i18n( $estimate['sample']['orders'] ), number_format_i18n( $estimate['sample']['orders_total'] ), size_format( $estimate['sample']['bytes'], 1 ) ) );
+				}
 			} else {
 				\WP_CLI::log( $line );
 			}
@@ -184,6 +187,9 @@ final class Command {
 	 *
 	 * [--backup=<id>]
 	 * : Build the bundle from an UpdraftPlus backup instead of this site, to rehearse restoring it. IDs: `wp update-rehearsal backups`. The other item options are ignored.
+	 *
+	 * [--sample]
+	 * : When the site is over the size limit, copy a sample of the content instead of refusing. Under the limit everything is copied.
 	 *
 	 * [--php=<version>]
 	 * : PHP version the Blueprint asks for, such as 8.4. Default: the version this site runs.
@@ -231,6 +237,7 @@ final class Command {
 				'php'    => (string) ( $assoc_args['php'] ?? '' ),
 				'user'   => get_current_user_id(),
 				'backup' => $backup,
+				'sample' => ! empty( $assoc_args['sample'] ),
 			),
 			$output,
 			static function ( array $progress ): void {
@@ -244,6 +251,9 @@ final class Command {
 		$titles = array();
 		foreach ( (array) ( $manifest['updates'] ?? array() ) as $item ) {
 			$titles[] = 'update' === \AryanX\Axle\UpdateRehearsal\Operations::kind_of_type( (string) $item['type'] ) ? $item['name'] . ' ' . $item['to'] : \AryanX\Axle\UpdateRehearsal\Report::item_title( $item );
+		}
+		if ( ! empty( $manifest['sample'] ) ) {
+			\WP_CLI::warning( \AryanX\Axle\UpdateRehearsal\Report::sample_line( $manifest['sample'] ) . ' A pass on this bundle is not a pass on the whole site.' );
 		}
 		\WP_CLI::success(
 			sprintf(
@@ -347,7 +357,7 @@ final class Command {
 				'to'         => $item['to'],
 				'first_seen' => $first ? gmdate( 'Y-m-d H:i:s', $first ) : '',
 				'rehearsed'  => $latest ? gmdate( 'Y-m-d H:i:s', $latest['time'] ) : '',
-				'verdict'    => $latest ? $latest['verdict'] : '',
+				'verdict'    => $latest ? $latest['verdict'] . ( ! empty( $latest['sample'] ) ? ' (sample)' : '' ) : '',
 				'rehearsal'  => $latest ? $latest['id'] : '',
 			);
 		}
@@ -493,6 +503,9 @@ final class Command {
 
 		$report = (array) $item['report'];
 		\WP_CLI::log( sprintf( '%s: %s (%s, %s)', $item['title'], strtoupper( '' !== $item['verdict'] ? $item['verdict'] : 'failed' ), $item['date'], $item['user'] ) );
+		if ( ! empty( $report['sample'] ) ) {
+			\WP_CLI::log( \AryanX\Axle\UpdateRehearsal\Report::sample_line( (array) $report['sample'] ) );
+		}
 		foreach ( (array) ( $report['reasons'] ?? array() ) as $reason ) {
 			\WP_CLI::log( '- ' . $reason );
 		}

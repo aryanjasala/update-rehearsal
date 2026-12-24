@@ -173,6 +173,9 @@
 			data.items = [];
 			data.backup = selection.backup;
 		}
+		if ( selection.sample ) {
+			data.sample = true;
+		}
 		let progress = await rest( '/bundles', { method: 'POST', data } );
 		onProgress( progress );
 		while ( ! progress.done ) {
@@ -993,6 +996,7 @@
 			context.manifest = manifest;
 			report.bundle = { id: bundle.id, bytes: bundle.files.reduce( ( sum, file ) => sum + file.bytes, 0 ), tables_failed: [] };
 			report.not_covered = Array.isArray( manifest.not_covered ) ? manifest.not_covered : [];
+			report.sample = manifest.sample || null;
 			if ( kind === 'restore' ) {
 				report.items = manifest.updates.map( ( item ) => ( { key: item.key, type: item.type, name: item.name, from: '', to: '' } ) );
 				report.php = { from: manifest.php, to: manifest.php };
@@ -1440,12 +1444,16 @@
 				red: __( 'Do not count on this backup: the restored copy is broken.', 'update-rehearsal' ),
 			},
 		};
+		const sample = report.sample || null;
+		headlines.update.sampleGreen = headlines.add.sampleGreen = headlines.remove.sampleGreen = __( 'No problem found in the sample.', 'update-rehearsal' );
+		const sampleNote = sample ? ( report.not_covered || [] ).find( ( note ) => note.id === 'sample' ) : null;
 		// eslint-disable-next-line no-nested-ternary -- one message per verdict, kept as written.
-		const headline = verdict === 'stopped' ? __( 'The rehearsal stopped: you left the page before it finished. The copy lived in that page, so nothing was kept.', 'update-rehearsal' ) : verdict === 'failed' || ! VERDICT_WORDS[ verdict ] ? __( 'The rehearsal could not finish.', 'update-rehearsal' ) : ( headlines[ headlines[ kind ] ? kind : 'update' ] )[ verdict ];
+		const headline = verdict === 'stopped' ? __( 'The rehearsal stopped: you left the page before it finished. The copy lived in that page, so nothing was kept.', 'update-rehearsal' ) : verdict === 'failed' || ! VERDICT_WORDS[ verdict ] ? __( 'The rehearsal could not finish.', 'update-rehearsal' ) : core.reportHeadline( headlines[ headlines[ kind ] ? kind : 'update' ], verdict, sample );
 
 		const body = h( 'div', { className: 'urh-report-body' } );
 		const parts = [
-			h( 'div', { className: 'axle-card urh-verdict urh-verdict-' + verdict }, badge( verdict ), h( 'p', { className: 'urh-headline' }, headline ) ),
+			h( 'div', { className: 'axle-card urh-verdict urh-verdict-' + verdict }, badge( verdict ), sample ? h( 'span', { className: 'axle-badge axle-badge--neutral urh-sample-badge' }, __( 'Sample', 'update-rehearsal' ) ) : null, h( 'p', { className: 'urh-headline' }, headline ) ),
+			sample ? h( 'div', { className: 'notice notice-warning inline urh-sample-note' }, h( 'p', null, sampleNote ? sampleNote.detail : __( 'This rehearsal tested a sample of the content, not all of it.', 'update-rehearsal' ) ) ) : null,
 			h( 'p', { className: 'urh-copy-note description' }, __( 'This ran on a disposable copy of your site, in your browser. Nothing on this site changed.', 'update-rehearsal' ) ),
 			report.error ? h( 'p', { className: 'urh-error' }, report.error ) : null,
 			( report.reasons || [] ).length ? h( 'ul', { className: 'urh-reasons' }, report.reasons.slice( 0, 12 ).map( ( reason ) => h( 'li', null, reason ) ) ) : null,
@@ -1634,7 +1642,7 @@
 			// Found safe by the search: the rest of a red set that did not break the copy on its own.
 			const safe = stored.verdict === 'red' && report.bisect && ( report.bisect.safe || [] ).indexOf( item.key ) !== -1;
 			// On red it is a plain link: the report says do not, and it still asks first.
-			const link = h( 'a', { className: stored.verdict === 'red' && ! safe ? 'urh-update-real urh-update-real--plain' : 'button' + ( stored.verdict === 'green' && item.type !== 'delete' ? ' button-primary' : '' ) + ' urh-update-real', href }, label );
+			const link = h( 'a', { className: stored.verdict === 'red' && ! safe ? 'urh-update-real urh-update-real--plain' : 'button' + ( stored.verdict === 'green' && ! report.sample && item.type !== 'delete' ? ' button-primary' : '' ) + ' urh-update-real', href }, label );
 			link.addEventListener( 'click', ( event ) => {
 				let ask = safe ? { required: false } : core.updateConfirm( stored.verdict, report.reasons );
 				// Deleting a plugin cannot be undone, whatever the verdict says.
@@ -2333,6 +2341,10 @@
 		}
 		const empty = chosenNow.kind === 'update' ? ! chosenNow.items.length && ! chosenNow.php : ! chosenNow.items.length && ! chosenNow.uploads.length;
 		start.disabled = state === 'over' || state === 'pending' || empty;
+		const sampleStart = box ? box.querySelector( '.urh-sample-start' ) : null;
+		if ( sampleStart ) {
+			sampleStart.disabled = empty;
+		}
 	}
 
 	/**
@@ -2746,6 +2758,12 @@
 			hold( '' );
 			card.remove();
 		} );
+		document.addEventListener( 'click', ( event ) => {
+			if ( event.target && event.target.closest && event.target.closest( '.urh-sample-start' ) ) {
+				hold( '' );
+				card.remove();
+			}
+		} );
 
 		speak( __( 'A rehearsal is queued. You can start or cancel it.', 'update-rehearsal' ) );
 		if ( lowOnMem ) {
@@ -2777,7 +2795,9 @@
 			if ( ! target ) {
 				return;
 			}
-			if ( target.closest( '.urh-remeasure' ) ) {
+			if ( target.closest( '.urh-sample-start' ) ) {
+				run( Object.assign( selection(), { sample: true } ) );
+			} else if ( target.closest( '.urh-remeasure' ) ) {
 				loadEstimate( true );
 			} else if ( target.closest( '.urh-skip-apply' ) ) {
 				const tables = Array.from( document.querySelectorAll( '.urh-skip-table:checked' ) ).map( ( input ) => input.value );
