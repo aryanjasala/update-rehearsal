@@ -459,7 +459,7 @@ final class Page implements Service {
 			$item['updateUrl'] = Updates::update_url( $item );
 			$item['latest']    = $latest ? $latest + array(
 				'url'  => self::url( array( 'rehearsal' => $latest['id'] ) ),
-				'word' => Report::verdict_label( $latest['verdict'] ),
+				'word' => Report::marked( Report::verdict_label( $latest['verdict'] ), ! empty( $latest['sample'] ) ),
 			) : null;
 			$items[]           = $item;
 		}
@@ -979,7 +979,7 @@ final class Page implements Service {
 					<tr>
 						<td><a class="row-title" href="<?php echo esc_url( self::url( array( 'rehearsal' => $item['id'] ) ) ); ?>"><?php echo esc_html( $item['title'] ); ?></a></td>
 						<td><?php echo esc_html( self::kind_label( (string) $item['kind'] ) ); ?></td>
-						<td><span class="axle-badge axle-badge--<?php echo esc_attr( self::verdict_tone( $verdict ) ); ?> urh-badge urh-<?php echo esc_attr( $verdict ); ?>"><?php echo esc_html( Report::verdict_name( 'failed' === $item['verdict'] ? '' : $item['verdict'] ) ); ?></span></td>
+						<td><span class="axle-badge axle-badge--<?php echo esc_attr( self::verdict_tone( $verdict ) ); ?> urh-badge urh-<?php echo esc_attr( $verdict ); ?>"><?php echo esc_html( Report::marked( Report::verdict_name( 'failed' === $item['verdict'] ? '' : $item['verdict'] ), ! empty( $item['sample'] ) ) ); ?></span></td>
 						<td><?php echo esc_html( (string) $item['pages'] ); ?></td>
 						<td><?php echo esc_html( $item['user'] ); ?></td>
 						<td><?php echo wp_kses( AxleUi::relative_time( (int) strtotime( $item['date'] ) ), self::TIME_HTML ); ?></td>
@@ -1032,6 +1032,7 @@ final class Page implements Service {
 		);
 		if ( $estimate['over_limit'] ) {
 			$html .= '<div class="notice notice-error inline urh-too-big"><p>' . esc_html( $estimate['message'] ) . '</p></div>';
+			$html .= self::sample_html( $estimate );
 			$html .= self::skip_html( $estimate );
 		}
 		if ( ! empty( $estimate['skipped_file'] ) ) {
@@ -1074,6 +1075,31 @@ final class Page implements Service {
 		}
 
 		return $html . '</div>';
+	}
+
+	/**
+	 * The offer to rehearse with part of the content, when the whole site is too big.
+	 *
+	 * @param array $estimate Estimate.
+	 * @return string HTML.
+	 */
+	private static function sample_html( array $estimate ): string {
+		$sample = $estimate['sample'] ?? null;
+		if ( ! $sample ) {
+			return '';
+		}
+		$posts = number_format_i18n( $sample['posts'] );
+		$total = number_format_i18n( $sample['posts_total'] );
+		$size  = size_format( $sample['bytes'], 1 );
+		$line  = $sample['orders_total']
+			/* translators: 1: posts in the sample, 2: all posts, 3: orders in the sample, 4: all orders, 5: size once zipped. */
+			? sprintf( __( 'Too big to copy whole. Rehearse with a sample: about %1$s of %2$s posts and %3$s of %4$s orders, %5$s.', 'update-rehearsal' ), $posts, $total, number_format_i18n( $sample['orders'] ), number_format_i18n( $sample['orders_total'] ), $size )
+			/* translators: 1: posts in the sample, 2: all posts, 3: size once zipped. */
+			: sprintf( __( 'Too big to copy whole. Rehearse with a sample: about %1$s of %2$s posts, %3$s.', 'update-rehearsal' ), $posts, $total, $size );
+
+		return '<div class="urh-sample-offer"><p>' . esc_html( $line ) . '</p><p class="urh-muted">'
+			. esc_html__( 'A sample is not the whole site. It holds the newest content, the pages checked and what they use. A slow database upgrade on the full tables would not show.', 'update-rehearsal' )
+			. '</p><p><button type="button" class="button button-primary urh-sample-start">' . esc_html__( 'Rehearse with a sample', 'update-rehearsal' ) . '</button></p></div>';
 	}
 
 	/**
@@ -1194,7 +1220,7 @@ final class Page implements Service {
 			<div class="notice notice-warning inline"><p><?php esc_html_e( 'This report does not match a bundle this site built for the person who sent it, so it is not shown next to the update.', 'update-rehearsal' ); ?></p></div>
 		<?php endif; ?>
 		<div id="urh-report" class="urh-report" data-rehearsal="<?php echo esc_attr( (string) $item['id'] ); ?>">
-			<p class="urh-verdict-line"><span class="axle-badge axle-badge--<?php echo esc_attr( self::verdict_tone( '' !== $item['verdict'] ? $item['verdict'] : 'failed' ) ); ?> urh-badge urh-<?php echo esc_attr( '' !== $item['verdict'] ? $item['verdict'] : 'failed' ); ?>"><?php echo esc_html( Report::verdict_name( 'failed' === $item['verdict'] ? '' : $item['verdict'] ) ); ?></span></p>
+			<p class="urh-verdict-line"><span class="axle-badge axle-badge--<?php echo esc_attr( self::verdict_tone( '' !== $item['verdict'] ? $item['verdict'] : 'failed' ) ); ?> urh-badge urh-<?php echo esc_attr( '' !== $item['verdict'] ? $item['verdict'] : 'failed' ); ?>"><?php echo esc_html( Report::marked( Report::verdict_name( 'failed' === $item['verdict'] ? '' : $item['verdict'] ), ! empty( $item['report']['sample'] ) ) ); ?></span></p>
 		</div>
 		<?php
 	}

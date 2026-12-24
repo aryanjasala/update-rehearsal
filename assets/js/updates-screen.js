@@ -33,7 +33,8 @@
 		const note = document.createElement( 'span' );
 		note.className = 'urh-mark urh-mark-' + ( mark.verdict || 'none' );
 		const icon = document.createElement( 'span' );
-		icon.className = 'dashicons dashicons-' + ( ICONS[ mark.verdict ] || 'marker' );
+		// A check mark reads as a full pass, which a sample is not.
+		icon.className = 'dashicons dashicons-' + ( mark.sample && mark.verdict === 'green' ? 'info' : ICONS[ mark.verdict ] || 'marker' );
 		icon.setAttribute( 'aria-hidden', 'true' );
 		note.appendChild( icon );
 		note.appendChild( link( mark.url, mark.text ) );

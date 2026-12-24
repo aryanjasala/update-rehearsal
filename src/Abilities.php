@@ -111,6 +111,10 @@ final class Abilities implements Service {
 					'type' => 'string',
 					'enum' => array( 'green', 'amber', 'red', 'failed', 'stopped' ),
 				),
+				'sample'   => array(
+					'type'        => 'boolean',
+					'description' => 'Only a sample of the content was tested, so green does not mean safe to update.',
+				),
 				'status'   => array( 'type' => 'string' ),
 				'kind'     => array(
 					'type' => 'string',
@@ -288,6 +292,10 @@ final class Abilities implements Service {
 					'biggest'         => array( 'type' => 'array' ),
 					'excluded'        => array( 'type' => 'array' ),
 					'message'         => array( 'type' => 'string' ),
+					'sample'          => array(
+						'type'        => array( 'object', 'null' ),
+						'description' => 'Over the limit only: about how many posts and orders a sample would hold, and its size once zipped.',
+					),
 				),
 			),
 			array( $this, 'get_bundle_estimate' ),
@@ -386,7 +394,7 @@ final class Abilities implements Service {
 			'problems'   => $problems,
 			'over_limit' => (bool) $estimate['over_limit'],
 			'message'    => (string) $estimate['message'],
-			'command'    => 'wp update-rehearsal bundle --output=bundle.zip ' . implode( ' ', $flags ),
+			'command'    => 'wp update-rehearsal bundle --output=bundle.zip ' . ( $estimate['over_limit'] && ! empty( $estimate['sample'] ) ? '--sample ' : '' ) . implode( ' ', $flags ),
 		);
 	}
 

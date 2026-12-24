@@ -541,6 +541,18 @@
 	}
 
 	/**
+	 * The headline of a report. A sample that found nothing is not the same as a safe update.
+	 *
+	 * @param {Object}      words   green, amber, red and sampleGreen.
+	 * @param {string}      name    The verdict.
+	 * @param {Object|null} sample  What the sample held, or null for a full copy.
+	 * @return {string} The headline.
+	 */
+	function reportHeadline( words, name, sample ) {
+		return sample && name === 'green' ? words.sampleGreen : words[ name ];
+	}
+
+	/**
 	 * The overall verdict: the worst page decides.
 	 *
 	 * @param {Object[]} results Page results.
@@ -1140,6 +1152,7 @@
 		restoreProblems,
 		changeSummary,
 		updateConfirm,
+		reportHeadline,
 		verdict,
 		collectErrors,
 		summariseSources,

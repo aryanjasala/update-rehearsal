@@ -154,17 +154,20 @@ final class PluginsScreen implements Service {
 				'amber' => 'warning',
 				'red'   => 'dismiss',
 			);
+			$word  = Report::marked( Report::verdict_label( $latest['verdict'] ), ! empty( $latest['sample'] ) );
+			// A check mark reads as a full pass, which a sample is not.
+			$icon = ! empty( $latest['sample'] ) && 'green' === $latest['verdict'] ? 'info' : ( $icons[ $latest['verdict'] ] ?? 'marker' );
 			printf(
 				' <span class="urh-note urh-%1$s"><span class="dashicons dashicons-%2$s" aria-hidden="true"></span><a href="%3$s">%4$s</a></span>',
 				esc_attr( $latest['verdict'] ),
-				esc_attr( $icons[ $latest['verdict'] ] ?? 'marker' ),
+				esc_attr( $icon ),
 				esc_url( Page::url( array( 'rehearsal' => $latest['id'] ) ) ),
 				wp_kses(
 					'' !== $latest['user']
 						/* translators: 1: time such as "2 hours ago", 2: green, amber or red, 3: who ran it. */
-						? sprintf( __( 'Rehearsed %1$s by %3$s: %2$s.', 'update-rehearsal' ), AxleUi::relative_time( (int) $latest['time'] ), esc_html( Report::verdict_label( $latest['verdict'] ) ), esc_html( $latest['user'] ) )
+						? sprintf( __( 'Rehearsed %1$s by %3$s: %2$s.', 'update-rehearsal' ), AxleUi::relative_time( (int) $latest['time'] ), esc_html( $word ), esc_html( $latest['user'] ) )
 						/* translators: 1: time such as "2 hours ago", 2: green, amber or red. */
-						: sprintf( __( 'Rehearsed %1$s: %2$s.', 'update-rehearsal' ), AxleUi::relative_time( (int) $latest['time'] ), esc_html( Report::verdict_label( $latest['verdict'] ) ) ),
+						: sprintf( __( 'Rehearsed %1$s: %2$s.', 'update-rehearsal' ), AxleUi::relative_time( (int) $latest['time'] ), esc_html( $word ) ),
 					array(
 						'time' => array(
 							'class'    => true,

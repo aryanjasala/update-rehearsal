@@ -7,6 +7,7 @@
 
 namespace AryanX\Axle\UpdateRehearsal\Tests\Unit;
 
+use AryanX\Axle\UpdateRehearsal\Admin\Page;
 use AryanX\Axle\UpdateRehearsal\Bundle\Builder;
 use AryanX\Axle\UpdateRehearsal\Bundle\Code;
 use AryanX\Axle\UpdateRehearsal\Bundle\Estimate;
@@ -229,5 +230,17 @@ final class SampleBuildTest extends SampleFixture {
 		$this->assertSame( 'Shop Kit 1 to 2 (sample)', Report::title( $report ) );
 		$this->assertSame( 'Tested on a sample: 1,200 of 210,000 posts and 50 of 900 orders.', Report::sample_line( $report['sample'] ) );
 		$this->assertNull( Report::sanitize( array( 'verdict' => 'green' ) )['sample'] );
+	}
+
+	public function test_the_size_box_offers_the_sample_with_its_counts(): void {
+		$this->too_big();
+		$estimate = $this->estimate()->get();
+
+		$html = Page::estimate_html( $estimate );
+
+		$this->assertStringContainsString( 'Too big to copy whole. Rehearse with a sample: about 50 of 300 posts', $html );
+		$this->assertStringContainsString( 'urh-sample-start', $html );
+		$this->assertStringContainsString( 'data-state="over"', $html );
+		$this->assertStringNotContainsString( 'urh-sample-start', Page::estimate_html( array( 'sample' => null ) + $estimate ) );
 	}
 }
