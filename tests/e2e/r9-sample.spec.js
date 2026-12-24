@@ -23,7 +23,7 @@ test.describe( 'A sample of a big site', () => {
 				for ( $i = 0; $i < ${ POSTS }; $i += 100 ) {
 					$rows = array();
 					for ( $j = $i; $j < min( ${ POSTS }, $i + 100 ); $j++ ) {
-						$text = base64_encode( random_bytes( 6000 ) );
+						$text = base64_encode( random_bytes( 18000 ) );
 						if ( 1 === $j ) {
 							$text .= ' [recipe_rare]';
 						}
@@ -32,6 +32,7 @@ test.describe( 'A sample of a big site', () => {
 					}
 					$wpdb->query( "INSERT INTO {$wpdb->posts} (post_author, post_date, post_date_gmt, post_content, post_title, post_status, post_name, to_ping, pinged, post_content_filtered, post_type) VALUES " . implode( ',', $rows ) );
 				}
+				$wpdb->query( "ANALYZE TABLE {$wpdb->posts}" );
 				foreach ( array( 'urh-sample-0', 'urh-sample-1' ) as $name ) {
 					$ids[] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s", $name ) );
 				}
@@ -39,7 +40,7 @@ test.describe( 'A sample of a big site', () => {
 			` )
 		);
 		const estimate = JSON.parse( wp( 'update-rehearsal', 'estimate', '--fresh', '--format=json' ) )[ 0 ];
-		wp( 'option', 'update', 'urh_e2e_cap', String( estimate.code_packed + 2 * 1048576 ) );
+		wp( 'option', 'update', 'urh_e2e_cap', String( estimate.code_packed + 1.5 * 1048576 ) );
 		offer( '1.4' );
 	} );
 
