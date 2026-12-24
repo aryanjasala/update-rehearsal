@@ -545,7 +545,7 @@
 	 *
 	 * @param {Object}      words  green, amber, red and sampleGreen.
 	 * @param {string}      name   The verdict.
-	 * @param {Object|null} sample  What the sample held, or null for a full copy.
+	 * @param {Object|null} sample What the sample held, or null for a full copy.
 	 * @return {string} The headline.
 	 */
 	function reportHeadline( words, name, sample ) {
